@@ -1,3 +1,6 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using EFT;
@@ -42,7 +45,7 @@ public static class LocalPlayer
         if (!_reported)
         {
             _reported = true;
-            Plugin.Log.LogInfo(profile == null
+            Plugin.Logger.LogInfo(profile == null
                 ? "Couldn't find your profile yet: names are treated as yours until it can"
                 : $"Your profile: {profile.Nickname}. Changed game icons apply to that name only");
         }
@@ -98,31 +101,40 @@ public static class LocalPlayer
 /// other side of a conversation, never you. (Deciding by the row's Profile went wrong for traders:
 /// the trader branch only puts the trader in Profile partway through, after this has run.)
 /// </summary>
-[HarmonyPatch(typeof(DialogueView), nameof(DialogueView.SetValuesByDialogueType))]
-public static class DialogueViewScopePatch
+public sealed class DialogueViewScopePatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(DialogueView), nameof(DialogueView.SetValuesByDialogueType));
+
+    [PatchPrefix]
     public static void Prefix(out LocalPlayer.Scope __state) => __state = LocalPlayer.Enter(true);
 
+    [PatchFinalizer]
     public static Exception Finalizer(Exception __exception, LocalPlayer.Scope __state) => LocalPlayer.Leave(__exception, __state);
 }
 
 /// <summary>Messages tab, the messages in a conversation.</summary>
-[HarmonyPatch(typeof(MessageView), nameof(MessageView.Show))]
-public static class MessageViewScopePatch
+public sealed class MessageViewScopePatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(MessageView), nameof(MessageView.Show));
+
+    [PatchPrefix]
     public static void Prefix(UpdatableChatMember chatMember, out LocalPlayer.Scope __state) =>
         __state = LocalPlayer.Enter(!LocalPlayer.IsYou(chatMember?.Info?.Nickname), chatMember?.Info?.Nickname);
 
+    [PatchFinalizer]
     public static Exception Finalizer(Exception __exception, LocalPlayer.Scope __state) => LocalPlayer.Leave(__exception, __state);
 }
 
 /// <summary>A conversation's member list.</summary>
-[HarmonyPatch(typeof(ChatMember), nameof(ChatMember.Show))]
-public static class ChatMemberScopePatch
+public sealed class ChatMemberScopePatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ChatMember), nameof(ChatMember.Show));
+
+    [PatchPrefix]
     public static void Prefix(UpdatableChatMember member, UpdatableChatMember playerMember, out LocalPlayer.Scope __state) =>
         __state = LocalPlayer.Enter(member != playerMember && !LocalPlayer.IsYou(member?.Info?.Nickname), member?.Info?.Nickname);
 
+    [PatchFinalizer]
     public static Exception Finalizer(Exception __exception, LocalPlayer.Scope __state) => LocalPlayer.Leave(__exception, __state);
 }
 
@@ -131,13 +143,15 @@ public static class ChatMemberScopePatch
 /// a trader) its PMC bot look on top -- the same name-based look a PMC of that name has in raid,
 /// so the market's sellers vary instead of all wearing your changed Standard icon.
 /// </summary>
-[HarmonyPatch(typeof(EFT.UI.Ragfair.MerchantInfoView), nameof(EFT.UI.Ragfair.MerchantInfoView.Show),
-    typeof(EFT.UI.Ragfair.RagFair), typeof(EFT.UI.Ragfair.Offer.Merchant), typeof(bool))]
-public static class FleaSellerPatch
+public sealed class FleaSellerPatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(EFT.UI.Ragfair.MerchantInfoView), nameof(EFT.UI.Ragfair.MerchantInfoView.Show), new System.Type[] { typeof(EFT.UI.Ragfair.RagFair), typeof(EFT.UI.Ragfair.Offer.Merchant), typeof(bool) });
+
+    [PatchPrefix]
     public static void Prefix(bool isMyOffer, EFT.UI.Ragfair.Offer.Merchant merchant, out LocalPlayer.Scope __state) =>
         __state = LocalPlayer.Enter(!isMyOffer, merchant?.Nickname);
 
+    [PatchPostfix]
     public static void Postfix(EFT.UI.Ragfair.MerchantInfoView __instance, EFT.UI.Ragfair.Offer.Merchant merchant, bool isMyOffer)
     {
         try
@@ -158,13 +172,16 @@ public static class FleaSellerPatch
         }
     }
 
+    [PatchFinalizer]
     public static Exception Finalizer(Exception __exception, LocalPlayer.Scope __state) => LocalPlayer.Leave(__exception, __state);
 }
 
 /// <summary>The same row showing a trader's offer: put the label back as the game made it.</summary>
-[HarmonyPatch(typeof(EFT.UI.Ragfair.MerchantInfoView), nameof(EFT.UI.Ragfair.MerchantInfoView.Show), typeof(Profile.TraderInfo))]
-public static class FleaTraderRowPatch
+public sealed class FleaTraderRowPatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(EFT.UI.Ragfair.MerchantInfoView), nameof(EFT.UI.Ragfair.MerchantInfoView.Show), new System.Type[] { typeof(Profile.TraderInfo) });
+
+    [PatchPostfix]
     public static void Postfix(EFT.UI.Ragfair.MerchantInfoView __instance)
     {
         try
@@ -237,8 +254,8 @@ public static class SellerName
         label.overflowMode = TMPro.TextOverflowModes.Ellipsis;
         label.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
         var preferred = label.GetPreferredValues(label.text).x;
-        var width = UnityEngine.Mathf.Clamp(UnityEngine.Mathf.Ceil(preferred) + 2f, 2f, MaxWidth);
-        rect.sizeDelta = new UnityEngine.Vector2(width, game.Size.y);
+        var width = UMath.Clamp(UMath.Ceil(preferred) + 2f, 2f, MaxWidth);
+        rect.sizeDelta = new UnityEngine.Vector2 { x = width, y = game.Size.y };
 
         // The row sizes its children from what they prefer (it gave a long name 151 and squeezed the
         // icon), so the cap goes in as the label's preferred width
@@ -278,7 +295,7 @@ public static class SellerName
     // The row lays its children out by their sizes: tell it this one changed
     private static void Relayout(UnityEngine.RectTransform rect)
     {
-        if (rect.parent is UnityEngine.RectTransform parent)
+        if (rect.parent?.TryCast<UnityEngine.RectTransform>() is UnityEngine.RectTransform parent)
         {
             UnityEngine.UI.LayoutRebuilder.MarkLayoutForRebuild(parent);
         }
@@ -291,52 +308,70 @@ public static class SellerName
 /// Every icon drawn with a name: lobby and group panels, the party list, group member views.
 /// Another player's name gets the game's own look.
 /// </summary>
-[HarmonyPatch(typeof(ChatSpecialIcon), nameof(ChatSpecialIcon.Show), typeof(EMemberCategory), typeof(string), typeof(bool), typeof(int))]
-public static class NamedIconScopePatch
+// SPT 5 / EFT 1.3.5: Show gained accountLevel and EGameMode; this overload is the one the others are inlined into.
+public sealed class NamedIconScopePatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ChatSpecialIcon), nameof(ChatSpecialIcon.Show), new System.Type[] { typeof(EMemberCategory), typeof(string), typeof(bool), typeof(int), typeof(int), typeof(EGameMode) });
+
+    [PatchPrefix]
     public static void Prefix(string playerName, out LocalPlayer.Scope __state) =>
         __state = LocalPlayer.Enter(playerName != null && !LocalPlayer.IsYou(playerName), playerName);
 
+    [PatchFinalizer]
     public static Exception Finalizer(Exception __exception, LocalPlayer.Scope __state) => LocalPlayer.Leave(__exception, __state);
 }
 
 /// <summary>Friend requests: always another player.</summary>
-[HarmonyPatch(typeof(FriendsInvitationView), nameof(FriendsInvitationView.Show))]
-public static class FriendRequestScopePatch
+public sealed class FriendRequestScopePatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(FriendsInvitationView), nameof(FriendsInvitationView.Show));
+
+    [PatchPrefix]
     public static void Prefix(UpdatableFriendsInvitation invitation, out LocalPlayer.Scope __state) =>
         __state = LocalPlayer.Enter(true, invitation?.Profile?.Info?.Nickname);
 
+    [PatchFinalizer]
     public static Exception Finalizer(Exception __exception, LocalPlayer.Scope __state) => LocalPlayer.Leave(__exception, __state);
 }
 
 /// <summary>A group invite: from another player.</summary>
-[HarmonyPatch(typeof(GroupInviteWindow), nameof(GroupInviteWindow.ParseInvite))]
-public static class GroupInviteScopePatch
+public sealed class GroupInviteScopePatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(GroupInviteWindow), nameof(GroupInviteWindow.ParseInvite));
+
+    [PatchPrefix]
     public static void Prefix(GroupInvite invite, out LocalPlayer.Scope __state) =>
         __state = LocalPlayer.Enter(true, invite?.FromProfile?.Info?.Nickname);
 
+    [PatchFinalizer]
     public static Exception Finalizer(Exception __exception, LocalPlayer.Scope __state) => LocalPlayer.Leave(__exception, __state);
 }
 
 /// <summary>Looking at a group member's equipment.</summary>
-[HarmonyPatch(typeof(PlayerEquipmentWindow), nameof(PlayerEquipmentWindow.Show))]
-public static class EquipmentWindowScopePatch
+public sealed class EquipmentWindowScopePatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(PlayerEquipmentWindow), nameof(PlayerEquipmentWindow.Show),
+        new System.Type[] { typeof(GroupPlayer), typeof(Profile), typeof(EFT.UI.Insurance.InsuranceCompany) });
+
+    [PatchPrefix]
     public static void Prefix(GroupPlayer groupPlayer, out LocalPlayer.Scope __state) =>
         __state = LocalPlayer.Enter(!LocalPlayer.IsYou(groupPlayer?.Info?.Nickname), groupPlayer?.Info?.Nickname);
 
+    [PatchFinalizer]
     public static Exception Finalizer(Exception __exception, LocalPlayer.Scope __state) => LocalPlayer.Leave(__exception, __state);
 }
 
 /// <summary>A raid invite.</summary>
-[HarmonyPatch(typeof(RaidInviteWindow), nameof(RaidInviteWindow.Show))]
-public static class RaidInviteScopePatch
+public sealed class RaidInviteScopePatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(RaidInviteWindow), nameof(RaidInviteWindow.Show),
+        new System.Type[] { typeof(IMatchmakerSession<RaidSettings>), typeof(GroupPlayer), typeof(RaidSettings), typeof(EFT.InventoryLogic.OfflineInventoryController) });
+
+    [PatchPrefix]
     public static void Prefix(GroupPlayer player, out LocalPlayer.Scope __state) =>
         __state = LocalPlayer.Enter(!LocalPlayer.IsYou(player?.Info?.Nickname), player?.Info?.Nickname);
 
+    [PatchFinalizer]
     public static Exception Finalizer(Exception __exception, LocalPlayer.Scope __state) => LocalPlayer.Leave(__exception, __state);
 }
 
@@ -345,15 +380,19 @@ public static class RaidInviteScopePatch
 /// off to this 7-parameter one, so patching it covers both. Naming the method without its
 /// parameters would be ambiguous, and Harmony would then refuse every patch in the plugin.
 /// </summary>
-[HarmonyPatch]
-public static class ProfileWindowScopePatch
+public sealed class ProfileWindowScopePatch : NamePlatePatch
 {
-    public static System.Reflection.MethodBase TargetMethod() =>
-        System.Linq.Enumerable.First(AccessTools.GetDeclaredMethods(typeof(InventoryPlayerModelWithStatsWindow)),
-            m => m.Name == nameof(InventoryPlayerModelWithStatsWindow.Show) && m.GetParameters().Length == 7);
+    protected override MethodBase GetTargetMethod() => FindTarget();
 
-    public static void Prefix(IProfileDataContainer profileDataContainer, out LocalPlayer.Scope __state) =>
+    public static System.Reflection.MethodBase FindTarget() =>
+        System.Linq.Enumerable.First(AccessTools.GetDeclaredMethods(typeof(InventoryPlayerModelWithStatsWindow)),
+            // SPT 5 / EFT 1.3.5: the overload taking a profileDataContainer (11 parameters now, 7 on 4.1).
+            m => m.Name == nameof(InventoryPlayerModelWithStatsWindow.Show) && m.GetParameters().Any(p => p.Name == "profileDataContainer"));
+
+    [PatchPrefix]
+    public static void Prefix(IPlayerProfileDataContainer profileDataContainer, out LocalPlayer.Scope __state) =>
         __state = LocalPlayer.Enter(profileDataContainer != null && !LocalPlayer.IsYou(profileDataContainer.Nickname), profileDataContainer?.Nickname);
 
+    [PatchFinalizer]
     public static Exception Finalizer(Exception __exception, LocalPlayer.Scope __state) => LocalPlayer.Leave(__exception, __state);
 }

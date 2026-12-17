@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -10,8 +11,7 @@ using System.Threading.Tasks;
 using EFT;
 using EFT.UI;
 using HarmonyLib;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using System.Text.Json.Nodes;
 using UnityEngine;
 
 namespace NamePlate.Client;
@@ -92,7 +92,7 @@ public static class SharedNamePlates
             if (remote.Drawn == null)
             {
                 remote.Drawn = Build(remote);
-                Plugin.Log.LogInfo($"{Tag}Drawing {remote.Nickname}'s Name Plate ({Describe(remote.Entry, remote.Picture != null)})"
+                Plugin.Logger.LogInfo($"{Tag}Drawing {remote.Nickname}'s Name Plate ({Describe(remote.Entry, remote.Picture != null)})"
                     + (remote.Picture != null && remote.Drawn.Icon == null ? "; their picture hasn't arrived yet, the icon follows" : ""));
             }
 
@@ -106,7 +106,7 @@ public static class SharedNamePlates
     }
 
     /// <summary>Someone new is about (a raid started): ask for Name Plates soon rather than in a minute.</summary>
-    public static void FetchSoon() => _nextFetch = Mathf.Min(_nextFetch, Time.unscaledTime + 2f);
+    public static void FetchSoon() => _nextFetch = UMath.Min(_nextFetch, Time.unscaledTime + 2f);
 
     /// <summary>
     /// A real player joined your raid. After the next fetch the log says whether they share their
@@ -194,7 +194,7 @@ public static class SharedNamePlates
         if (!_announced)
         {
             _announced = true;
-            Plugin.Log.LogInfo($"{Tag}Name Plate {ModVersion.Value}: your Name Plate is "
+            Plugin.Logger.LogInfo($"{Tag}Name Plate {ModVersion.Value}: your Name Plate is "
                 + (Plugin.Settings.ShareNamePlate ? "shared with other players on this server" : "not shared (switched off on the editor's Profile page)")
                 + $"; other players' Name Plates are checked every {FetchEvery:0} s. Lines starting [Name Plate sharing] are what to send with a bug report.");
         }
@@ -227,18 +227,18 @@ public static class SharedNamePlates
         }
 
         var bytes = picturePath == null ? null : File.ReadAllBytes(picturePath);
-        var body = new JObject { ["nameplate"] = namePlate, ["picture"] = bytes == null ? null : Convert.ToBase64String(bytes) };
-        var what = namePlate is JObject sent
-            ? $"your Name Plate ({Describe(sent.ToObject<IconEntry>(), bytes != null)}{(bytes != null ? $", {bytes.Length / 1024 + 1} KB" : "")})"
+        var body = new JsonObject { ["nameplate"] = namePlate, ["picture"] = bytes == null ? null : Convert.ToBase64String(bytes) };
+        var what = namePlate is JsonObject sent
+            ? $"your Name Plate ({Describe(Json.ToObject<IconEntry>(sent), bytes != null)}{(bytes != null ? $", {bytes.Length / 1024 + 1} KB" : "")})"
             : "nothing (the icon you show is the game's own" + (Plugin.Settings.ShareNamePlate ? ")" : ", or sharing is off)");
         _sendBusy = true;
-        Post("/nameplate/share", body.ToString(Formatting.None), "message", reply =>
+        Post("/nameplate/share", body.ToJsonString(), "message", reply =>
         {
             _sendBusy = false;
             if (reply != null)
             {
                 _sent = signature;
-                Plugin.Log.LogInfo($"{Tag}Sent {what}; the server says: {(string)reply["message"]}");
+                Plugin.Logger.LogInfo($"{Tag}Sent {what}; the server says: {(string)reply["message"]}");
             }
         });
     }
@@ -248,17 +248,17 @@ public static class SharedNamePlates
     /// comes along as PNG bytes, the color the game gives the icon is filled in, and things only
     /// this PC has (the dropdown name, a prestige picture) are left out.
     /// </summary>
-    private static (JToken NamePlate, string PicturePath, string Signature) OwnNamePlate(Profile profile)
+    private static (JsonNode NamePlate, string PicturePath, string Signature) OwnNamePlate(Profile profile)
     {
         var settings = EFTHardSettings.Instance.ChatSpecialIconSettings;
         var row = settings.GetDataByMemberCategory(profile.Info.SelectedMemberCategory);
         var entry = row == null || !Plugin.Settings.ShareNamePlate ? null : IconTable.EntryFor(row.Category);
         if (entry == null)
         {
-            return (JValue.CreateNull(), null, "none");
+            return ((JsonNode)null, null, "none");
         }
 
-        var copy = JsonConvert.DeserializeObject<IconEntry>(JsonConvert.SerializeObject(entry));
+        var copy = Json.Read<IconEntry>(Json.Write(entry));
         copy.Name = null;
         copy.Prestige = null;
         copy.Color ??= "#" + ColorUtility.ToHtmlStringRGB(row.IconColor);
@@ -283,12 +283,8 @@ public static class SharedNamePlates
             copy.IconFrom = IconTable.IsCustom(row.Category) ? nameof(EMemberCategory.Default) : row.Category.ToString();
         }
 
-        var namePlate = JObject.Parse(JsonConvert.SerializeObject(copy, new JsonSerializerSettings
-        {
-            NullValueHandling = NullValueHandling.Ignore,
-            DefaultValueHandling = DefaultValueHandling.Ignore,
-        }));
-        return (namePlate, picture, namePlate.ToString(Formatting.None) + "|" + pictureTime);
+        var namePlate = Json.ToNodeSkippingDefaults(copy);
+        return (namePlate, picture, namePlate.ToJsonString() + "|" + pictureTime);
     }
 
     // ---------------------------------------------------------------- yours, made on the host
@@ -307,7 +303,7 @@ public static class SharedNamePlates
             {
                 // An older server mod: not asked again this session
                 _mineOff = true;
-                Plugin.Log.LogInfo($"{Tag}The server didn't answer /nameplate/mine, so Name Plates made on the host don't reach you. "
+                Plugin.Logger.LogInfo($"{Tag}The server didn't answer /nameplate/mine, so Name Plates made on the host don't reach you. "
                     + $"The host needs Name Plate {ModVersion.Value} or later on the server");
             }
 
@@ -316,12 +312,12 @@ public static class SharedNamePlates
         }, optional: true);
     }
 
-    private static void TakeMine(JObject reply)
+    private static void TakeMine(JsonObject reply)
     {
         var category = (int?)reply["category"] ?? 0;
         IconEntry entry = null;
         string raw = null;
-        if (reply["nameplate"] is JObject namePlate)
+        if (reply["nameplate"] is JsonObject namePlate)
         {
             // Kept by hash in host\, like the pictures in shared\
             string icon = null;
@@ -343,14 +339,14 @@ public static class SharedNamePlates
                 }
             }
 
-            entry = namePlate.ToObject<IconEntry>();
+            entry = Json.ToObject<IconEntry>(namePlate);
             entry.Category = category.ToString(CultureInfo.InvariantCulture);
             if (icon != null)
             {
                 entry.Icon = icon;
             }
 
-            raw = category + "|" + namePlate.ToString(Formatting.None) + "|" + icon;
+            raw = category + "|" + namePlate.ToJsonString() + "|" + icon;
         }
 
         IconTable.SetHostEntry(entry, raw);
@@ -363,7 +359,7 @@ public static class SharedNamePlates
         if (said != _mineSaid)
         {
             _mineSaid = said;
-            Plugin.Log.LogInfo(said);
+            Plugin.Logger.LogInfo(said);
         }
     }
 
@@ -386,25 +382,25 @@ public static class SharedNamePlates
             _fetchBusy = false;
             if (reply != null)
             {
-                Take(reply["nameplates"] as JArray);
+                Take(reply["nameplates"] as JsonArray);
             }
         });
     }
 
-    private static void Take(JArray shared)
+    private static void Take(JsonArray shared)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var item in shared ?? new JArray())
+        foreach (var item in shared ?? new JsonArray())
         {
             var id = (string)item["profileId"];
             var nickname = (string)item["nickname"];
-            if (string.IsNullOrEmpty(id) || id == _ownId || item["nameplate"] is not JObject namePlate)
+            if (string.IsNullOrEmpty(id) || id == _ownId || item["nameplate"] is not JsonObject namePlate)
             {
                 continue;
             }
 
             seen.Add(id);
-            var raw = namePlate.ToString(Formatting.None);
+            var raw = namePlate.ToJsonString();
             var picture = (string)item["picture"];
             if (ById.TryGetValue(id, out var known) && known.Raw == raw && known.Picture == picture && known.Nickname == nickname)
             {
@@ -414,7 +410,7 @@ public static class SharedNamePlates
             var remote = new Remote
             {
                 ProfileId = id, Nickname = nickname, Raw = raw, Picture = picture != null && Hash.IsMatch(picture) ? picture : null,
-                Entry = namePlate.ToObject<IconEntry>(),
+                Entry = Json.ToObject<IconEntry>(namePlate),
             };
             Forget(id);
             ById[id] = remote;
@@ -446,7 +442,7 @@ public static class SharedNamePlates
         if (list != _lastList)
         {
             _lastList = list;
-            Plugin.Log.LogInfo(names.Count == 0
+            Plugin.Logger.LogInfo(names.Count == 0
                 ? $"{Tag}The server has no Name Plates from other players yet"
                 : $"{Tag}The server has Name Plates from {names.Count} other player(s): {list}");
         }
@@ -455,7 +451,7 @@ public static class SharedNamePlates
         foreach (var met in Met)
         {
             MetReported.Add(met.Key);
-            Plugin.Log.LogInfo(Find(met.Key, met.Value) != null
+            Plugin.Logger.LogInfo(Find(met.Key, met.Value) != null
                 ? $"{Tag}{met.Value} is in your raid and shares their Name Plate"
                 : $"{Tag}{met.Value} is in your raid but doesn't share a Name Plate: they need Name Plate {ModVersion.Value} or later with sharing on, "
                   + "and this server needs the Name Plate server mod");
@@ -488,7 +484,7 @@ public static class SharedNamePlates
         }
 
         // No expected field: the server leaves "picture" out for a hash it doesn't have
-        Post("/nameplate/picture", new JObject { ["hash"] = hash }.ToString(Formatting.None), null, reply =>
+        Post("/nameplate/picture", new JsonObject { ["hash"] = hash }.ToJsonString(), null, reply =>
         {
             Fetching.Remove(hash);
             var png = (string)reply?["picture"];
@@ -496,7 +492,7 @@ public static class SharedNamePlates
             {
                 if (reply != null)
                 {
-                    Plugin.Log.LogWarning($"{Tag}{remote.Nickname}'s picture isn't on the server; their Name Plate shows without it");
+                    Plugin.Logger.LogWarning($"{Tag}{remote.Nickname}'s picture isn't on the server; their Name Plate shows without it");
                 }
 
                 return;
@@ -505,7 +501,7 @@ public static class SharedNamePlates
             var bytes = Convert.FromBase64String(png);
             Directory.CreateDirectory(Path.Combine(Plugin.Folder, PictureFolder));
             File.WriteAllBytes(Path.Combine(Plugin.Folder, PicturePath(hash)), bytes);
-            Plugin.Log.LogInfo($"{Tag}Got {remote.Nickname}'s picture ({bytes.Length / 1024 + 1} KB)");
+            Plugin.Logger.LogInfo($"{Tag}Got {remote.Nickname}'s picture ({bytes.Length / 1024 + 1} KB)");
 
             // Build again with the picture
             foreach (var r in ById.Values)
@@ -522,7 +518,7 @@ public static class SharedNamePlates
     private static BotLooks.Look Build(Remote remote)
     {
         var entry = remote.Entry;
-        var color = ColorUtility.TryParseHtmlString(entry.Color, out var c) ? c : new Color(0.765f, 0.804f, 0.827f);
+        var color = ColorUtility.TryParseHtmlString(entry.Color, out var c) ? c : new Color { r = 0.765f, g = 0.804f, b = 0.827f, a = 1f };
         var tagged = NameStyle.From(entry, color) ?? NameStyle.Create(new[] { color }, false, 0);
 
         Sprite icon = null;
@@ -559,12 +555,14 @@ public static class SharedNamePlates
         if (!_resolved)
         {
             _resolved = true;
-            var handler = AccessTools.TypeByName("SPT.Common.Http.RequestHandler");
-            _postAsync = handler == null ? null : AccessTools.Method(handler, "PostJsonAsync", new[] { typeof(string), typeof(string) });
+            // SPT 5: referenced directly. By name it's SPTushonka.Common.Http.RequestHandler now, and even
+            // that lookup can fail: this plugin may load before SPT's, whose library isn't loaded yet then.
+            var handler = typeof(SPTushonka.Common.Http.RequestHandler);
+            _postAsync = AccessTools.Method(handler, "PostJsonAsync", new[] { typeof(string), typeof(string) });
             if (_postAsync == null)
             {
                 _off = true;
-                Plugin.Log.LogWarning($"{Tag}Off: SPT's RequestHandler wasn't found, so Name Plates can't be sent or fetched");
+                Plugin.Logger.LogWarning($"{Tag}Off: SPT's RequestHandler wasn't found, so Name Plates can't be sent or fetched");
             }
         }
 
@@ -577,7 +575,7 @@ public static class SharedNamePlates
     /// with an error object, which mustn't pass for "shared". A route only newer servers have
     /// passes <paramref name="optional"/>: missing, it doesn't turn sharing off.
     /// </summary>
-    private static void Post(string route, string json, string expect, Action<JObject> done, bool optional = false)
+    private static void Post(string route, string json, string expect, Action<JsonObject> done, bool optional = false)
     {
         // Counted on the main thread, where everything else here lives
         void Fail(string why) => MainThread.Enqueue(() =>
@@ -585,7 +583,7 @@ public static class SharedNamePlates
             if (!optional && ++_failures >= GiveUpAfter && !_off)
             {
                 _off = true;
-                Plugin.Log.LogWarning($"{Tag}Turned off for this session: the server didn't answer {route} ({why}). "
+                Plugin.Logger.LogWarning($"{Tag}Turned off for this session: the server didn't answer {route} ({why}). "
                     + $"Is the server's Name Plate mod {ModVersion.Value} or later?");
             }
 
@@ -602,10 +600,10 @@ public static class SharedNamePlates
 
             task.ContinueWith(t =>
             {
-                JObject reply = null;
+                JsonObject reply = null;
                 try
                 {
-                    reply = t.IsFaulted || string.IsNullOrEmpty(t.Result) ? null : JObject.Parse(t.Result);
+                    reply = t.IsFaulted || string.IsNullOrEmpty(t.Result) ? null : Json.ParseObject(t.Result);
                 }
                 catch (JsonException)
                 {

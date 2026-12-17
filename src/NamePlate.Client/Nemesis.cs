@@ -1,9 +1,10 @@
+using Il2CppInterop.Runtime;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using EFT;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -23,18 +24,19 @@ public static class Nemesis
 
     public class Killer
     {
-        [JsonProperty("deaths")] public int Deaths;
-        [JsonProperty("side")] public string Side;
-        [JsonProperty("last")] public DateTime Last;
+        [JsonPropertyName("deaths")] public int Deaths;
+        [JsonPropertyName("side")] public string Side;
+        [JsonPropertyName("last")] public DateTime Last;
     }
 
     private class Saved
     {
-        [JsonProperty("killers")] public Dictionary<string, Killer> Killers = new(StringComparer.OrdinalIgnoreCase);
+        // Populate: keep this case-insensitive dictionary when reading (Newtonsoft did; STJ would replace it).
+        [JsonPropertyName("killers"), JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)] public Dictionary<string, Killer> Killers = new(StringComparer.OrdinalIgnoreCase);
 
         // Deaths already counted (killer's profile id and the raid's date): the death screen can
         // show more than once for one death
-        [JsonProperty("counted")] public List<string> Counted = new();
+        [JsonPropertyName("counted")] public List<string> Counted = new();
     }
 
     private static Saved _saved;
@@ -45,11 +47,11 @@ public static class Nemesis
         _path = Path.Combine(folder, "nemesis.json");
         try
         {
-            _saved = File.Exists(_path) ? JsonConvert.DeserializeObject<Saved>(File.ReadAllText(_path)) : null;
+            _saved = File.Exists(_path) ? Json.Read<Saved>(File.ReadAllText(_path)) : null;
         }
         catch (Exception e)
         {
-            Plugin.Log.LogWarning($"Couldn't read {_path}, starting a new nemesis list: {e.Message}");
+            Plugin.Logger.LogWarning($"Couldn't read {_path}, starting a new nemesis list: {e.Message}");
         }
 
         _saved ??= new Saved();
@@ -91,7 +93,7 @@ public static class Nemesis
         killer.Deaths++;
         killer.Side = side;
         killer.Last = DateTime.UtcNow;
-        Plugin.Log.LogInfo($"Killed by {name}: {killer.Deaths} time(s) now");
+        Plugin.Logger.LogInfo($"Killed by {name}: {killer.Deaths} time(s) now");
         Save();
     }
 
@@ -99,11 +101,11 @@ public static class Nemesis
     {
         try
         {
-            File.WriteAllText(_path, JsonConvert.SerializeObject(_saved, Formatting.Indented));
+            File.WriteAllText(_path, Json.Write(_saved));
         }
         catch (Exception e)
         {
-            Plugin.Log.LogWarning($"Couldn't save {_path}: {e.Message}");
+            Plugin.Logger.LogWarning($"Couldn't save {_path}: {e.Message}");
         }
     }
 
@@ -125,11 +127,11 @@ public static class Nemesis
 /// <summary>"nemesis" in icons.json.</summary>
 public class NemesisConfig
 {
-    [JsonProperty("enabled")]
+    [JsonPropertyName("enabled")]
     public bool Enabled = true;
 
     /// <summary>Deaths to one PMC before they're marked NEMESIS.</summary>
-    [JsonProperty("after")]
+    [JsonPropertyName("after")]
     public int After = 2;
 }
 
@@ -148,7 +150,7 @@ public static class Marker
             return;
         }
 
-        var existing = label.transform.Cast<Transform>().FirstOrDefault(t => t.name == ObjectName);
+        var existing = label.transform.Find(ObjectName) /* direct child by name; Transform is not enumerable on IL2CPP */;
         if (text == null)
         {
             if (existing != null)
@@ -166,7 +168,7 @@ public static class Marker
         }
         else
         {
-            var go = new GameObject(ObjectName, typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
+            var go = Il2CppCompat.NewObject(ObjectName, Il2CppType.Of<RectTransform>(), Il2CppType.Of<TextMeshProUGUI>(), Il2CppType.Of<LayoutElement>());
             go.transform.SetParent(label.transform, false);
             go.GetComponent<LayoutElement>().ignoreLayout = true;
             mark = go.GetComponent<TextMeshProUGUI>();
@@ -178,20 +180,20 @@ public static class Marker
         }
 
         mark.font = label.font;
-        mark.fontSize = Mathf.Max(10f, label.fontSize * 0.55f);
+        mark.fontSize = UMath.Max(10f, label.fontSize * 0.55f);
         mark.color = Nemesis.MarkColor;
         mark.text = text;
 
         // Just after the text (a tag of ours included), at the label's middle height. Positions are in
         // the label's own space, whose origin is its pivot; the child is anchored there to match.
-        var rect = (RectTransform)mark.transform;
+        var rect = mark.transform.Cast<RectTransform>();
         rect.anchorMin = rect.anchorMax = label.rectTransform.pivot;
-        rect.pivot = new Vector2(0f, 0.5f);
-        rect.sizeDelta = new Vector2(300f, mark.fontSize * 1.4f);
+        rect.pivot = new Vector2 { x = 0f, y = 0.5f };
+        rect.sizeDelta = new Vector2 { x = 300f, y = mark.fontSize * 1.4f };
         var box = label.rectTransform.rect;
         var markWidth = mark.GetPreferredValues(text).x;
-        var x = Mathf.Min(TextRight(label, box) + mark.fontSize * 0.6f, Mathf.Max(box.xMin, box.xMax - markWidth));
-        rect.anchoredPosition = new Vector2(x, box.center.y);
+        var x = UMath.Min(TextRight(label, box) + mark.fontSize * 0.6f, UMath.Max(UMath.XMin(box), UMath.XMax(box) - markWidth));
+        rect.anchoredPosition = new Vector2 { x = x, y = UMath.Center(box).y };
         mark.gameObject.SetActive(true);
     }
 
@@ -201,15 +203,15 @@ public static class Marker
     {
         label.ForceMeshUpdate();
         var bounds = label.textBounds;
-        if (bounds.size.x > 0.01f)
+        if (UMath.Size(bounds).x > 0.01f)
         {
-            return bounds.max.x;
+            return UMath.Max(bounds).x;
         }
 
-        var width = Mathf.Min(label.GetPreferredValues(label.text).x, box.width);
+        var width = UMath.Min(label.GetPreferredValues(label.text).x, UMath.Width(box));
         var horizontal = (int)label.alignment & 0xFF;
-        return (horizontal & 0x04) != 0 ? box.xMax
-            : (horizontal & 0x22) != 0 ? box.center.x + width / 2
-            : box.xMin + width;
+        return (horizontal & 0x04) != 0 ? UMath.XMax(box)
+            : (horizontal & 0x22) != 0 ? UMath.Center(box).x + width / 2
+            : UMath.XMin(box) + width;
     }
 }

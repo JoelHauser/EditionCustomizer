@@ -16,7 +16,7 @@ public static class Safe
     {
         if (Reported.Add(where))
         {
-            Plugin.Log.LogError($"Error while {where} (the game carries on without it; reported once): {e}");
+            Plugin.Logger.LogError($"Error while {where} (the game carries on without it; reported once): {e}");
         }
     }
 }

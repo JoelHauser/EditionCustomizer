@@ -80,7 +80,7 @@ public class NameStyle
             }
             else
             {
-                Plugin.Log.LogWarning($"Icon {entry.Category}: \"{text}\" isn't a color, use #RRGGBB");
+                Plugin.Logger.LogWarning($"Icon {entry.Category}: \"{text}\" isn't a color, use #RRGGBB");
             }
         }
 
@@ -99,7 +99,7 @@ public class NameStyle
         }
 
         var style = Create(colors.ToArray(), string.Equals(entry.ColorMode, "letters", StringComparison.OrdinalIgnoreCase),
-            Mathf.Max(0, entry.Animate), entry.Motion, entry.Reverse);
+            UMath.Max(0, entry.Animate), entry.Motion, entry.Reverse);
         style.Effects = effects;
         style.Tag = tag;
         style.SetTagColor(entry.TagColor);
@@ -132,7 +132,7 @@ public class NameStyle
             return color;
         }
 
-        Plugin.Log.LogWarning($"Icon {entry.Category}: \"{text}\" isn't a color, use #RRGGBB");
+        Plugin.Logger.LogWarning($"Icon {entry.Category}: \"{text}\" isn't a color, use #RRGGBB");
         return null;
     }
 
@@ -140,7 +140,7 @@ public class NameStyle
     public Color At(float x, int letter, float time)
     {
         Paint.At(x, letter, time, _rgb);
-        return new Color((float)_rgb[0], (float)_rgb[1], (float)_rgb[2], 1f);
+        return new Color { r = (float)_rgb[0], g = (float)_rgb[1], b = (float)_rgb[2], a = 1f };
     }
 
     /// <summary>

@@ -6,8 +6,8 @@
     .\scripts\package.ps1 -SPTPath C:\SPT
 
 .NOTES
-    -SPTPath is an SPT 4.1 install that has been launched once: the client plugin compiles
-    against its Assembly-CSharp, which the SPT Launcher patches on first start. Needs the
+    -SPTPath is an SPT 5 install that has been launched once: the client plugin compiles
+    against the interop assemblies BepInEx generates on first start, the server mod against SPT_Runtime. Needs the
     .NET 10 SDK.
 
     The zip leaves out icons.json on purpose: unpacking over an existing install would replace
@@ -30,8 +30,8 @@ elseif ($Version -ne $builtVersion) {
     throw "-Version $Version doesn't match Directory.Build.props ($builtVersion): bump it there instead."
 }
 
-if (-not $SPTPath -or -not (Test-Path (Join-Path $SPTPath "EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll"))) {
-    throw "Pass -SPTPath: an SPT 4.1 install folder that has been launched once (e.g. -SPTPath C:\SPT)."
+if (-not $SPTPath -or -not (Test-Path (Join-Path $SPTPath "BepInEx\interop\Assembly-CSharp.dll"))) {
+    throw "Pass -SPTPath: an SPT 5 install folder that has been launched once (e.g. -SPTPath H:\SPT5.X)."
 }
 
 # The .NET 10 SDK: on PATH, or a user-local install
@@ -49,7 +49,7 @@ function Invoke-Step([string] $title, [scriptblock] $step) {
     }
 }
 
-Invoke-Step "Server mod" { & $dotnet build "$root\src\NamePlate\NamePlate.csproj" -c Release -v q -nologo }
+Invoke-Step "Server mod" { & $dotnet build "$root\src\NamePlate\NamePlate.csproj" -c Release -v q -nologo "-p:SPTPath=$SPTPath" }
 Invoke-Step "Client plugin" { & $dotnet build "$root\src\NamePlate.Client\NamePlate.Client.csproj" -c Release -v q -nologo "-p:SPTPath=$SPTPath" }
 # A folder of its own, emptied each run, so an editor someone has open elsewhere can't block it
 $editorOut = Join-Path $root "dist\build\editor"
@@ -72,7 +72,7 @@ Copy-Item (Join-Path $editorOut "NamePlate.Editor.exe") (Join-Path $staging "Nam
 Copy-Item "$root\src\NamePlate.Client\icons\library\*.png" $library
 Copy-Item "$root\LICENSE" $plugin
 
-$zip = Join-Path $root "dist\NamePlate-$Version.zip"
+$zip = Join-Path $root "dist\NamePlate-$Version-SPT5.0.zip"
 Remove-Item $zip -Force -ErrorAction SilentlyContinue
 
 # Each file added by hand with a "/" path: in Windows PowerShell 5.1 both Compress-Archive and

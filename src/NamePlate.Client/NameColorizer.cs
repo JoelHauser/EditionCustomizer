@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Il2Cpp;
 using EFT.UI;
 using TMPro;
 using UnityEngine;
@@ -12,6 +13,8 @@ namespace NamePlate.Client;
 /// </summary>
 public class NameColorizer : MonoBehaviour
 {
+    public NameColorizer(System.IntPtr pointer) : base(pointer) { }
+
     // A clan tag's color: quieter than the name after it
     private static readonly Color TagColor = new(0.66f, 0.70f, 0.73f, 1f);
 
@@ -31,6 +34,16 @@ public class NameColorizer : MonoBehaviour
 
     // The name as it was given, before any tag: what a reload binds to again
     private string _givenExpected;
+
+    // Whether the label shows _expected, as of its last rebuild; null until checked. IL2CPP: reading
+    // TMP_Text.text copies the native string into a new managed one, too costly once a frame per
+    // moving name. Any change of text rebuilds the mesh, which fires TEXT_CHANGED and clears this.
+    private bool? _showsExpected;
+
+    // Per-mesh arrays for one Recolor, reused: on IL2CPP every read of textInfo.meshInfo[i].colors32
+    // makes a new wrapper object, so each is read once per pass, not once per letter.
+    private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>[] _meshColors = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>[0];
+    private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>[] _meshVertices = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>[0];
 
     // When set, only these characters (by index in the source text) are colored: a name inside a
     // sentence (a flea buyer in a sale message), or the name after a tag
@@ -167,6 +180,7 @@ public class NameColorizer : MonoBehaviour
         }
 
         ApplyEffects(_allowEffects ? style.Effects : null);
+        _showsExpected = null;
         Subscribe();
         _text.ForceMeshUpdate();
     }
@@ -241,7 +255,7 @@ public class NameColorizer : MonoBehaviour
                 }
 
                 _gameMaterial = _text.fontSharedMaterial;
-                _ownMaterial = new Material(_gameMaterial) { name = _gameMaterial.name + " (Name Plate)" };
+                _ownMaterial = (new Material(_gameMaterial) { name = _gameMaterial.name + " (Name Plate)" }).KeepLoaded();
                 _text.fontSharedMaterial = _ownMaterial;
             }
 
@@ -291,7 +305,7 @@ public class NameColorizer : MonoBehaviour
                 material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
                 if (fx.Glow is { } glow)
                 {
-                    material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(glow.r, glow.g, glow.b, 0.85f));
+                    material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color { r = glow.r, g = glow.g, b = glow.b, a = 0.85f });
                     material.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0f);
                     material.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, 0f);
                     material.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.55f);
@@ -299,7 +313,7 @@ public class NameColorizer : MonoBehaviour
                 }
                 else
                 {
-                    material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0f, 0f, 0f, 0.8f));
+                    material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color { r = 0f, g = 0f, b = 0f, a = 0.8f });
                     material.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.6f);
                     material.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.6f);
                     material.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.1f);
@@ -315,7 +329,7 @@ public class NameColorizer : MonoBehaviour
         if (missing && !_reportedUnsupported)
         {
             _reportedUnsupported = true;
-            Plugin.Log.LogWarning($"Name effects: the shader \"{source.shader.name}\" has no outline or underlay; those effects are skipped");
+            Plugin.Logger.LogWarning($"Name effects: the shader \"{source.shader.name}\" has no outline or underlay; those effects are skipped");
         }
     }
 
@@ -325,6 +339,8 @@ public class NameColorizer : MonoBehaviour
     {
         if (!_subscribed)
         {
+            // The text may have changed while unsubscribed: check it again on the next pass.
+            _showsExpected = null;
             TMPro_EventManager.TEXT_CHANGED_EVENT.Add(OnTextChanged);
             _subscribed = true;
         }
@@ -372,6 +388,7 @@ public class NameColorizer : MonoBehaviour
             return;
         }
 
+        _showsExpected = null;
         CacheBase();
         Recolor();
     }
@@ -418,7 +435,7 @@ public class NameColorizer : MonoBehaviour
         _base = new Vector3[meshes.Length][];
         for (var i = 0; i < meshes.Length; i++)
         {
-            _base[i] = meshes[i].vertices == null ? null : (Vector3[])meshes[i].vertices.Clone();
+            _base[i] = meshes[i].vertices == null ? null : (Vector3[])meshes[i].vertices /* IL2CPP: the cast copies, as Clone did */;
         }
     }
 
@@ -431,47 +448,79 @@ public class NameColorizer : MonoBehaviour
 
         // Showing something other than the name it was colored for: leave it the plain color
         // TextMeshPro has just built
-        if (_expected != null && _text.text != _expected)
+        if (_expected != null)
         {
-            return;
+            _showsExpected ??= _text.text == _expected;
+            if (_showsExpected == false)
+            {
+                return;
+            }
         }
 
+        // IL2CPP: each read of an array field makes a new wrapper; read them once for the whole pass.
         var info = _text.textInfo;
-        if (info == null || info.characterCount == 0 || info.characterInfo == null || info.characterInfo.Length < info.characterCount)
+        if (info == null)
         {
             return;
         }
 
-        var move = _style.MovesLetters && _base != null && _base.Length == info.meshInfo.Length;
+        var count = info.characterCount;
+        var chars = info.characterInfo;
+        var meshInfo = info.meshInfo;
+        if (count == 0 || chars == null || chars.Length < count || meshInfo == null)
+        {
+            return;
+        }
+
+        var meshCount = meshInfo.Length;
+        if (_meshColors.Length != meshCount)
+        {
+            _meshColors = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>[meshCount];
+            _meshVertices = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>[meshCount];
+        }
+
+        for (var m = 0; m < meshCount; m++)
+        {
+            var mi = meshInfo[m];
+            _meshColors[m] = mi.colors32;
+            _meshVertices[m] = mi.vertices;
+        }
+
+        var move = _style.MovesLetters && _base != null && _base.Length == meshCount;
 
         // The name's horizontal extent, for the gradient (from where the letters were built)
         var minX = float.MaxValue;
         var maxX = float.MinValue;
-        for (var i = 0; i < info.characterCount; i++)
+        for (var i = 0; i < count; i++)
         {
-            var ch = info.characterInfo[i];
+            var ch = chars[i];
             if (ch.isVisible && InRange(ch.index))
             {
-                minX = Mathf.Min(minX, ch.bottomLeft.x);
-                maxX = Mathf.Max(maxX, ch.topRight.x);
+                minX = UMath.Min(minX, ch.bottomLeft.x);
+                maxX = UMath.Max(maxX, ch.topRight.x);
             }
         }
 
-        var width = Mathf.Max(maxX - minX, 0.001f);
+        var width = UMath.Max(maxX - minX, 0.001f);
         var time = Time.unscaledTime;
         var letter = 0;
 
-        for (var i = 0; i < info.characterCount; i++)
+        for (var i = 0; i < count; i++)
         {
-            var ch = info.characterInfo[i];
+            var ch = chars[i];
             if (!ch.isVisible)
             {
                 continue;
             }
 
             var mesh = ch.materialReferenceIndex;
-            var colors = info.meshInfo[mesh].colors32;
-            var vertices = info.meshInfo[mesh].vertices;
+            if (mesh < 0 || mesh >= meshCount)
+            {
+                continue;
+            }
+
+            var colors = _meshColors[mesh];
+            var vertices = _meshVertices[mesh];
             var v = ch.vertexIndex;
             if (colors == null || vertices == null || v + 3 >= colors.Length)
             {
@@ -485,7 +534,7 @@ public class NameColorizer : MonoBehaviour
                 {
                     for (var k = 0; k < 4; k++)
                     {
-                        Color32 c = _style.TagColor ?? TagColor;
+                        Color32 c = UMath.ToColor32(_style.TagColor ?? TagColor);
                         c.a = colors[v + k].a;
                         colors[v + k] = c;
                     }
@@ -495,11 +544,11 @@ public class NameColorizer : MonoBehaviour
             }
 
             var origin = move && _base[mesh] != null && v + 3 < _base[mesh].Length ? _base[mesh] : null;
-            var offset = Vector3.zero;
+            var offset = UMath.Vector3Zero;
             if (origin != null)
             {
                 _style.Paint.Offset(letter, time, out var dx, out var dy);
-                offset = new Vector3((float)dx * ch.pointSize, (float)dy * ch.pointSize, 0f);
+                offset = new Vector3 { x = (float)dx * ch.pointSize, y = (float)dy * ch.pointSize, z = 0f };
             }
 
             for (var k = 0; k < 4; k++)
@@ -508,19 +557,22 @@ public class NameColorizer : MonoBehaviour
                 var color = _style.At((x - minX) / width, letter, time);
 
                 // Keep the label's own alpha, so fades still work
-                Color32 c = color;
+                Color32 c = UMath.ToColor32(color);
                 c.a = colors[v + k].a;
                 colors[v + k] = c;
 
                 if (origin != null)
                 {
-                    vertices[v + k] = origin[v + k] + offset;
+                    vertices[v + k] = UMath.Add(origin[v + k], offset);
                 }
             }
 
             letter++;
         }
 
+        // Not kept past the pass: TextMeshPro replaces these arrays when it rebuilds.
+        System.Array.Clear(_meshColors, 0, _meshColors.Length);
+        System.Array.Clear(_meshVertices, 0, _meshVertices.Length);
         _text.UpdateVertexData(move ? TMP_VertexDataUpdateFlags.Colors32 | TMP_VertexDataUpdateFlags.Vertices : TMP_VertexDataUpdateFlags.Colors32);
     }
 

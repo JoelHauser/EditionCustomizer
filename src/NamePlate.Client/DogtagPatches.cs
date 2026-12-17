@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using System;
 using System.Collections.Generic;
 using EFT;
@@ -38,9 +40,11 @@ public static class Dogtags
 }
 
 /// <summary>The dogtag's tile in a grid, whose caption is the name once it's been examined.</summary>
-[HarmonyPatch(typeof(GridItemView), nameof(GridItemView.UpdateItemName))]
-public static class DogtagTilePatch
+public sealed class DogtagTilePatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(GridItemView), nameof(GridItemView.UpdateItemName));
+
+    [PatchPostfix]
     public static void Postfix(GridItemView __instance)
     {
         try
@@ -65,10 +69,12 @@ public static class DogtagTilePatch
 }
 
 /// <summary>The inspect window's Nickname line. Only dogtags have that attribute.</summary>
-[HarmonyPatch(typeof(CompactCharacteristicPanel), nameof(CompactCharacteristicPanel.SetValues))]
-public static class DogtagInspectPatch
+public sealed class DogtagInspectPatch : NamePlatePatch
 {
-    public static void Postfix(CompactCharacteristicPanel __instance, ItemAttribute ___ItemAttribute)
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(CompactCharacteristicPanel), nameof(CompactCharacteristicPanel.SetValues));
+
+    [PatchPostfix]
+    public static void Postfix(CompactCharacteristicPanel __instance)
     {
         try
         {
@@ -80,9 +86,14 @@ public static class DogtagInspectPatch
 
             // Panels are reused for every attribute: always set or clear
             BotLooks.Look look = null;
-            if (___ItemAttribute?.Id is EItemAttributeId id && id == EItemAttributeId.Nickname && label.gameObject.activeInHierarchy)
+            // SPT 5 / IL2CPP: the attribute is read off the panel (Harmony's ___field injection needs a
+            // real field); its Id is a boxed IL2CPP enum and StringValue an IL2CPP Func.
+            var attribute = __instance.ItemAttribute;
+            var id = attribute?.Id;
+            if (id != null && id.GetIl2CppType().Name == nameof(EItemAttributeId)
+                && id.ToString() == nameof(EItemAttributeId.Nickname) && label.gameObject.activeInHierarchy)
             {
-                look = Dogtags.LookFor(___ItemAttribute.StringValue());
+                look = Dogtags.LookFor(attribute.StringValue?.Invoke());
             }
 
             NameColorizer.AttachStyle(label, look?.Style, label.text);
@@ -105,14 +116,16 @@ public static class DogtagInspectPatch
 /// "Your {soldItem} {itemCount} items were bought by {buyerNickname}."), or an English
 /// "bought by NAME." if the server and the game are in different languages.
 /// </summary>
-[HarmonyPatch(typeof(EFT.UI.Chat.MessageView), nameof(EFT.UI.Chat.MessageView.SetSenderMessage))]
-public static class FleaBuyerMessagePatch
+public sealed class FleaBuyerMessagePatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(EFT.UI.Chat.MessageView), nameof(EFT.UI.Chat.MessageView.SetSenderMessage));
+
     private const string TemplateKey = "5bdabfb886f7743e152e867e 0";
     private static readonly System.Text.RegularExpressions.Regex English =
         new(@"bought by (?<buyer>.+?)\.?\s*$", System.Text.RegularExpressions.RegexOptions.Compiled);
     private static System.Text.RegularExpressions.Regex _fromTemplate;
 
+    [PatchPostfix]
     public static void Postfix(EFT.UI.Chat.MessageView __instance, ChatShared.DialogueChatMessage message)
     {
         try

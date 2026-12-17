@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using System.Linq;
 using EFT;
 using EFT.UI;
@@ -10,11 +12,13 @@ namespace NamePlate.Client;
 /// <summary>
 /// Every icon and nickname color the game draws is looked up here.
 /// </summary>
-[HarmonyPatch(typeof(ChatSpecialIconSettings), nameof(ChatSpecialIconSettings.GetDataByMemberCategory))]
-public static class GetDataByMemberCategoryPatch
+public sealed class GetDataByMemberCategoryPatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ChatSpecialIconSettings), nameof(ChatSpecialIconSettings.GetDataByMemberCategory));
+
     // The game's lookup only walks its own enum values, and since Is() is HasFlag, Default (0)
     // matches every category. A custom one would always come back as the Default icon.
+    [PatchPrefix]
     public static bool Prefix(ChatSpecialIconSettings __instance, EMemberCategory category, ref IconsData __result)
     {
         try
@@ -49,9 +53,12 @@ public static class GetDataByMemberCategoryPatch
 /// <summary>
 /// Nickname labels next to an icon: the game sets one color, this adds the multi-color ones.
 /// </summary>
-[HarmonyPatch(typeof(ChatSpecialIcon), nameof(ChatSpecialIcon.Show), typeof(EMemberCategory), typeof(string), typeof(bool), typeof(int))]
-public static class ChatSpecialIconShowPatch
+// SPT 5 / EFT 1.3.5: Show gained accountLevel and EGameMode; this overload is the one the others are inlined into.
+public sealed class ChatSpecialIconShowPatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ChatSpecialIcon), nameof(ChatSpecialIcon.Show), new System.Type[] { typeof(EMemberCategory), typeof(string), typeof(bool), typeof(int), typeof(int), typeof(EGameMode) });
+
+    [PatchPostfix]
     public static void Postfix(ChatSpecialIcon __instance, EMemberCategory category, string playerName, bool isNameColored)
     {
         try
@@ -109,14 +116,18 @@ public static class ChatSpecialIconShowPatch
 /// labels shows the nickname. Normally the big one; a mod can rearrange the panel, as the deploy
 /// screen does on the countdown, putting the map in the big line and the name in the small one.
 /// </summary>
-[HarmonyPatch(typeof(PlayerNamePanel), nameof(PlayerNamePanel.Set), typeof(bool), typeof(EMemberCategory), typeof(string), typeof(int), typeof(int))]
-public static class PlayerNamePanelPatch
+// SPT 5 / EFT 1.3.5: Set gained an EGameMode.
+public sealed class PlayerNamePanelPatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(PlayerNamePanel), nameof(PlayerNamePanel.Set), new System.Type[] { typeof(bool), typeof(EMemberCategory), typeof(string), typeof(int), typeof(int), typeof(EGameMode) });
+
     // Someone else's panel (the death screen's killer) is drawn with the game's own icons, or the
     // look that player shares
+    [PatchPrefix]
     public static void Prefix(string nickname, out LocalPlayer.Scope __state) =>
         __state = LocalPlayer.Enter(!LocalPlayer.IsYou(nickname), nickname);
 
+    [PatchPostfix]
     public static void Postfix(PlayerNamePanel __instance, bool showDetails, EMemberCategory category, string nickname)
     {
         try
@@ -139,15 +150,18 @@ public static class PlayerNamePanelPatch
         }
     }
 
+    [PatchFinalizer]
     public static System.Exception Finalizer(System.Exception __exception, LocalPlayer.Scope __state) => LocalPlayer.Leave(__exception, __state);
 }
 
 /// <summary>
 /// The settings dropdown reads the table directly, without the lookup above.
 /// </summary>
-[HarmonyPatch(typeof(GameSettingsTab), nameof(GameSettingsTab.ShowProfileIcons))]
-public static class ShowProfileIconsPatch
+public sealed class ShowProfileIconsPatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(GameSettingsTab), nameof(GameSettingsTab.ShowProfileIcon));
+
+    [PatchPrefix]
     public static void Prefix(GameSettingsTab __instance)
     {
         try
@@ -166,13 +180,38 @@ public static class ShowProfileIconsPatch
 /// one color. This writes our name and colors; a custom category has no atlas sprite, so it
 /// gets none.
 /// </summary>
-[HarmonyPatch(typeof(GameSettingsTab.CG_Class3211), nameof(GameSettingsTab.CG_Class3211.method_2))]
-public static class ProfileIconLabelPatch
+public sealed class ProfileIconLabelPatch : NamePlatePatch
 {
-    public static bool Prefix(IconsData data, ref string __result)
+    protected override MethodBase GetTargetMethod() => FindTarget();
+
+    /// <summary>
+    /// SPT 5 (EFT 1.3.5): the label is a lambda in GameSettingsTab.ShowProfileIcon taking the
+    /// category, not the IconsData. Its generated name (Method_Internal_String_EMemberCategory_PDM_0
+    /// in 1.3.5) can change, so it is found by shape: the one method in GameSettingsTab's nested
+    /// types that takes an EMemberCategory and returns a string.
+    /// </summary>
+    public static System.Reflection.MethodBase FindTarget() =>
+        typeof(GameSettingsTab).GetNestedTypes(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+            .SelectMany(t => t.GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static
+                                          | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic
+                                          | System.Reflection.BindingFlags.DeclaredOnly))
+            .First(m => m.ReturnType == typeof(string)
+                        && m.GetParameters().Length == 1
+                        && m.GetParameters()[0].ParameterType == typeof(EMemberCategory));
+
+    [PatchPrefix]
+    public static bool Prefix(object __instance, EMemberCategory __0, ref string __result)
     {
         try
         {
+            var tab = (__instance as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)
+                ?.TryCast<GameSettingsTab.__c__DisplayClass27_0>()?.__4__this;
+            var data = tab?._iconsSettings?.GetDataByMemberCategory(__0);
+            if (data == null)
+            {
+                return true;
+            }
+
             var style = IconTable.StyleFor(data.Category);
             var named = IconTable.Named.Contains(data.Category);
             if (!named && style == null)
@@ -201,13 +240,15 @@ public static class ProfileIconLabelPatch
 /// <summary>
 /// "Killed by" on the death screen: a PMC bot's own icon and colors, from its name.
 /// </summary>
-[HarmonyPatch]
-public static class DeathScreenPatch
+public sealed class DeathScreenPatch : NamePlatePatch
 {
-    public static System.Reflection.MethodBase TargetMethod() =>
+    protected override MethodBase GetTargetMethod() => FindTarget();
+
+    public static System.Reflection.MethodBase FindTarget() =>
         AccessTools.GetDeclaredMethods(typeof(EFT.UI.SessionEnd.SessionResultExitStatus))
             .First(m => m.Name == nameof(EFT.UI.SessionEnd.SessionResultExitStatus.Show) && m.GetParameters().Length == 7);
 
+    [PatchPostfix]
     public static void Postfix(EFT.UI.SessionEnd.SessionResultExitStatus __instance, Profile activeProfile, ExitStatus exitStatus)
     {
         try
@@ -250,9 +291,11 @@ public static class DeathScreenPatch
 /// <summary>
 /// The kill list after a raid: PMC bots you killed get their colors (the list has no icons).
 /// </summary>
-[HarmonyPatch(typeof(EFT.UI.SessionEnd.KillListVictim), nameof(EFT.UI.SessionEnd.KillListVictim.Show))]
-public static class KillListPatch
+public sealed class KillListPatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(EFT.UI.SessionEnd.KillListVictim), nameof(EFT.UI.SessionEnd.KillListVictim.Show));
+
+    [PatchPostfix]
     public static void Postfix(EFT.UI.SessionEnd.KillListVictim __instance, VictimStats victim, bool knownName)
     {
         try

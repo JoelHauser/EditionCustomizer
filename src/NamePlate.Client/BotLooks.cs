@@ -38,14 +38,14 @@ public static class BotLooks
         if (config == null)
         {
             _rules = BotDefaults.Rules(LibraryIcons());
-            Plugin.Log.LogInfo($"PMC bot Name Plates on with the defaults: {_rules.Icons.Length} icons, {_rules.Palettes.Length} presets");
+            Plugin.Logger.LogInfo($"PMC bot Name Plates on with the defaults: {_rules.Icons.Length} icons, {_rules.Palettes.Length} presets");
             return;
         }
 
         if (!config.Enabled)
         {
             _rules = null;
-            Plugin.Log.LogInfo("PMC bot Name Plates are off in icons.json");
+            Plugin.Logger.LogInfo("PMC bot Name Plates are off in icons.json");
             return;
         }
 
@@ -62,26 +62,26 @@ public static class BotLooks
 
         _rules = new BotRules
         {
-            Share = Mathf.Clamp(config.Share, 0, 100),
+            Share = UMath.Clamp(config.Share, 0, 100),
             Icons = icons,
             Solid = modes.Contains("solid"),
             Gradient = modes.Contains("gradient"),
             Letters = modes.Contains("letters"),
             Palettes = (config.Palettes ?? new List<List<string>>()).Where(p => p is { Count: > 0 }).Select(p => p.ToArray()).ToArray(),
             RandomColors = config.RandomColors,
-            AnimateChance = Mathf.Clamp(config.AnimateChance, 0, 100),
+            AnimateChance = UMath.Clamp(config.AnimateChance, 0, 100),
             MaxSpeed = config.MaxSpeed,
             Motions = motions,
-            TagChance = Mathf.Clamp(config.TagChance, 0, 100),
-            TagColorChance = Mathf.Clamp(config.TagColorChance, 0, 100),
+            TagChance = UMath.Clamp(config.TagChance, 0, 100),
+            TagColorChance = UMath.Clamp(config.TagColorChance, 0, 100),
             Tags = config.Tags?.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim()).ToArray(),
             FactionColors = config.FactionColors,
-            EffectChance = Mathf.Clamp(config.EffectChance, 0, 100),
+            EffectChance = UMath.Clamp(config.EffectChance, 0, 100),
             Effects = config.Effects?.Select(e => e.Trim().ToLowerInvariant()).ToArray(),
-            IconEffectChance = Mathf.Clamp(config.IconEffectChance, 0, 100),
+            IconEffectChance = UMath.Clamp(config.IconEffectChance, 0, 100),
             IconEffects = config.IconEffects?.Select(e => e.Trim().ToLowerInvariant()).ToArray(),
         };
-        Plugin.Log.LogInfo($"PMC bot Name Plates on: {_rules.Share}% of PMCs, {_rules.Icons.Length} icons, {_rules.Palettes.Length} presets");
+        Plugin.Logger.LogInfo($"PMC bot Name Plates on: {_rules.Share}% of PMCs, {_rules.Icons.Length} icons, {_rules.Palettes.Length} presets");
     }
 
     // icons/library/*.png as the plugin refers to them
@@ -129,7 +129,7 @@ public static class BotLooks
                 return null;
             }
 
-            var colors = look.Colors.Select(c => ColorUtility.TryParseHtmlString(c, out var color) ? color : Color.white).ToArray();
+            var colors = look.Colors.Select(c => ColorUtility.TryParseHtmlString(c, out var color) ? color : UMath.ColorWhite).ToArray();
             var style = NameStyle.Create(colors, look.Mode == "letters", (float)look.Speed, look.Motion, look.Reverse);
             var effects = EffectsOf(look);
             var icon = IconFor(look.Icon);
@@ -151,7 +151,7 @@ public static class BotLooks
         }
         catch (Exception e)
         {
-            Plugin.Log.LogWarning($"No Name Plate for bot \"{name}\": {e.Message}");
+            Plugin.Logger.LogWarning($"No Name Plate for bot \"{name}\": {e.Message}");
             return null;
         }
     }
@@ -164,7 +164,7 @@ public static class BotLooks
             return null;
         }
 
-        var color = look.EffectColor != null && ColorUtility.TryParseHtmlString(look.EffectColor, out var c) ? c : Color.black;
+        var color = look.EffectColor != null && ColorUtility.TryParseHtmlString(look.EffectColor, out var c) ? c : UMath.ColorBlack;
         return look.Effect switch
         {
             NameEffectKinds.Outline => new NameEffects { Outline = color },

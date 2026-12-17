@@ -60,8 +60,9 @@ public static class BotNames
         if (names.Count == 0)
         {
             var types = Path.Combine(sptPath, "SPT_Runtime", "SPT_Data", "database", "bots", "types");
-            Add(Path.Combine(types, "usec.json"), "firstName", Usec);
-            Add(Path.Combine(types, "bear.json"), "firstName", Bear);
+            // SPT 5.0 renamed the PMC bot types usec/bear to pmcusec/pmcbear; 4.1 installs still have the old files
+            Add(Path.Combine(types, File.Exists(Path.Combine(types, "pmcusec.json")) ? "pmcusec.json" : "usec.json"), "firstName", Usec);
+            Add(Path.Combine(types, File.Exists(Path.Combine(types, "pmcbear.json")) ? "pmcbear.json" : "bear.json"), "firstName", Bear);
             sources.Add("SPT's own PMC names");
         }
 

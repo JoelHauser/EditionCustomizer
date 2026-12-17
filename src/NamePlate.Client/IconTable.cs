@@ -1,9 +1,10 @@
+using SPTushonka.Reflection.Il2Cpp;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using EFT.UI;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 using UnityEngine;
 using IconsData = EFT.UI.ChatSpecialIconSettings.IconsData;
 
@@ -98,7 +99,7 @@ public static class IconTable
         public Sprite[] Frames;
         public float Fps = 8f;
         public string Effect;
-        public Color Tint = Color.white;
+        public Color Tint = UMath.ColorWhite;
     }
 
     /// <summary>The frames of an animated icon, given any of its frames; null for a still one.</summary>
@@ -156,7 +157,7 @@ public static class IconTable
             var flag = (EMemberCategory)bit;
             if (((int)selected & bit) != 0 && IsCustom(flag) && !Customized.Contains(flag))
             {
-                Plugin.Log.LogWarning($"Your profile wears icon {bit}, but neither this PC's icons.json nor the server has a Name Plate "
+                Plugin.Logger.LogWarning($"Your profile wears icon {bit}, but neither this PC's icons.json nor the server has a Name Plate "
                     + "for it, so the game shows its default. Make it in Name Plate.exe, on this PC or on the server's PC "
                     + "(that one needs Name Plate {ModVersion.Value} or later on the server).");
             }
@@ -243,11 +244,11 @@ public static class IconTable
                 {
                     if (string.IsNullOrEmpty(entry.Name))
                     {
-                        Plugin.Log.LogWarning($"Icon {entry.Category} is new and needs a \"name\", skipped");
+                        Plugin.Logger.LogWarning($"Icon {entry.Category} is new and needs a \"name\", skipped");
                         continue;
                     }
 
-                    row = new IconsData { Category = category, IconSprite = fallbackSprite, IconColor = Color.white };
+                    row = new IconsData { Category = category, IconSprite = fallbackSprite, IconColor = UMath.ColorWhite };
                     rows.Add(row);
                 }
 
@@ -267,7 +268,7 @@ public static class IconTable
                     }
                     else
                     {
-                        Plugin.Log.LogWarning($"Icon {entry.Category}: \"{entry.Color}\" isn't a color, use #RRGGBB");
+                        Plugin.Logger.LogWarning($"Icon {entry.Category}: \"{entry.Color}\" isn't a color, use #RRGGBB");
                     }
                 }
 
@@ -299,7 +300,7 @@ public static class IconTable
                     }
                     else
                     {
-                        Plugin.Log.LogWarning($"Icon {entry.Category}: the game has no \"{entry.IconFrom}\" icon to borrow");
+                        Plugin.Logger.LogWarning($"Icon {entry.Category}: the game has no \"{entry.IconFrom}\" icon to borrow");
                     }
                 }
 
@@ -334,7 +335,7 @@ public static class IconTable
         }
         catch (Exception e)
         {
-            Plugin.Log.LogError($"Couldn't apply icons.json: {e}");
+            Plugin.Logger.LogError($"Couldn't apply icons.json: {e}");
         }
     }
 
@@ -343,7 +344,7 @@ public static class IconTable
         category = EMemberCategory.Default;
         if (string.IsNullOrWhiteSpace(text))
         {
-            Plugin.Log.LogWarning("An icon entry has no \"category\", skipped");
+            Plugin.Logger.LogWarning("An icon entry has no \"category\", skipped");
             return false;
         }
 
@@ -353,7 +354,7 @@ public static class IconTable
         }
         else if (!Enum.TryParse(text.Trim(), true, out category))
         {
-            Plugin.Log.LogWarning($"\"{text}\" isn't a category the game knows, skipped");
+            Plugin.Logger.LogWarning($"\"{text}\" isn't a category the game knows, skipped");
             return false;
         }
 
@@ -361,7 +362,7 @@ public static class IconTable
         // against everything it overlaps
         if (IsCustom(category) && (number < 0x800 || (number & (number - 1)) != 0))
         {
-            Plugin.Log.LogWarning($"Icon {text}: new icons must be 2048, 4096, 8192, ... (a free single flag), skipped");
+            Plugin.Logger.LogWarning($"Icon {text}: new icons must be 2048, 4096, 8192, ... (a free single flag), skipped");
             return false;
         }
 
@@ -399,15 +400,15 @@ public static class IconTable
         var path = Path.Combine(Plugin.Folder, relativePath);
         if (!File.Exists(path))
         {
-            Plugin.Log.LogWarning($"Icon file not found: {path}");
+            Plugin.Logger.LogWarning($"Icon file not found: {path}");
             return null;
         }
 
         var written = File.GetLastWriteTimeUtc(path);
-        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = relativePath, filterMode = FilterMode.Bilinear };
+        var texture = (new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = relativePath, filterMode = FilterMode.Bilinear }).KeepLoaded();
         if (!texture.LoadImage(File.ReadAllBytes(path)))
         {
-            Plugin.Log.LogWarning($"Couldn't read {path} as an image");
+            Plugin.Logger.LogWarning($"Couldn't read {path} as an image");
             return null;
         }
 
@@ -419,7 +420,7 @@ public static class IconTable
         var side = count >= 2 ? texture.height : texture.width;
         for (var i = 0; i < frames.Length; i++)
         {
-            frames[i] = Sprite.Create(texture, new Rect(i * side, 0, side, texture.height), new Vector2(0.5f, 0.5f), 100f);
+            frames[i] = (Sprite.Create(texture, new Rect(i * side, 0, side, texture.height), new Vector2 { x = 0.5f, y = 0.5f }, 100f)).KeepLoaded();
             frames[i].name = frames.Length > 1 ? $"{relativePath}#{i}" : relativePath;
             frames[i].hideFlags = HideFlags.DontUnloadUnusedAsset;
         }
@@ -434,7 +435,7 @@ public static class IconTable
 
         var sprite = frames[0];
         LoadedSprites[relativePath] = (sprite, written);
-        Plugin.Log.LogInfo($"Loaded icon {relativePath} ({texture.width}x{texture.height})");
+        Plugin.Logger.LogInfo($"Loaded icon {relativePath} ({texture.width}x{texture.height})");
         return sprite;
     }
 
@@ -467,7 +468,7 @@ public static class IconTable
                 Graphics.Blit(source, rt);
                 var previous = RenderTexture.active;
                 RenderTexture.active = rt;
-                var copy = new Texture2D((int)rect.width, (int)rect.height, TextureFormat.RGBA32, false);
+                var copy = new Texture2D((int)UMath.Width(rect), (int)UMath.Height(rect), TextureFormat.RGBA32, false);
                 copy.ReadPixels(rect, 0, 0);
                 copy.Apply();
                 RenderTexture.active = previous;
@@ -478,7 +479,7 @@ public static class IconTable
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning($"Couldn't save the {row.Category} icon: {e.Message}");
+                Plugin.Logger.LogWarning($"Couldn't save the {row.Category} icon: {e.Message}");
             }
         }
 
@@ -490,24 +491,24 @@ public static class IconTable
                 value = (int)r.Category,
                 name = r.Name,
                 color = "#" + ColorUtility.ToHtmlStringRGBA(r.IconColor),
-                size = r.IconSprite == null ? 0 : (int)r.IconSprite.rect.width,
+                size = r.IconSprite == null ? 0 : (int)UMath.Width(r.IconSprite.rect),
                 shownInSettings = settings.Priority.Contains(r.Category),
             });
-            File.WriteAllText(Path.Combine(folder, "table.json"), JsonConvert.SerializeObject(table, Formatting.Indented));
+            File.WriteAllText(Path.Combine(folder, "table.json"), Json.Write(table));
         }
         catch (Exception e)
         {
-            Plugin.Log.LogWarning($"Couldn't save table.json: {e.Message}");
+            Plugin.Logger.LogWarning($"Couldn't save table.json: {e.Message}");
         }
 
-        Plugin.Log.LogInfo($"Saved the game's icons to {folder}");
+        Plugin.Logger.LogInfo($"Saved the game's icons to {folder}");
     }
 
     private static void LogTable(ChatSpecialIconSettings settings, string title)
     {
         var lines = settings.IconsSettings.Select(r =>
             $"  {(int)r.Category,6} {r.Category,-10} name=\"{r.Name}\" color=#{ColorUtility.ToHtmlStringRGBA(r.IconColor)} "
-            + $"sprite={(r.IconSprite == null ? "none" : $"{r.IconSprite.name} {r.IconSprite.rect.width}x{r.IconSprite.rect.height}")}");
-        Plugin.Log.LogInfo($"{title}:\n{string.Join("\n", lines)}\n  priority: {string.Join(", ", settings.Priority)}");
+            + $"sprite={(r.IconSprite == null ? "none" : $"{r.IconSprite.name} {UMath.Width(r.IconSprite.rect)}x{UMath.Height(r.IconSprite.rect)}")}");
+        Plugin.Logger.LogInfo($"{title}:\n{string.Join("\n", lines)}\n  priority: {string.Join(", ", settings.Priority)}");
     }
 }

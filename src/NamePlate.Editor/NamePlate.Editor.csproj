@@ -28,6 +28,8 @@
     <PackageReference Include="AssetsTools.NET.Texture" Version="3.0.2" />
     <!-- Unity class layouts for AssetsTools; the game's files don't carry their own -->
     <EmbeddedResource Include="Assets\classdata.tpk" LogicalName="classdata.tpk" />
+    <!-- Sprite layout for Unity 6000.5+ (SPT 5): the tpk above predates it. See SpriteLayout.cs. -->
+    <EmbeddedResource Include="Assets\sprite-6000.5.json" LogicalName="sprite-6000.5.json" />
     <!-- The window icon (title bar, taskbar) -->
     <Resource Include="Assets\app.ico" />
     <!-- The header logo, the same picture -->

@@ -1,10 +1,12 @@
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using EFT;
 using HarmonyLib;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace NamePlate.Client;
 
@@ -22,8 +24,8 @@ public static class RealPlayers
 
     private class Saved
     {
-        [JsonProperty("ids")] public List<string> Ids = new();
-        [JsonProperty("names")] public List<string> Names = new();
+        [JsonPropertyName("ids")] public List<string> Ids = new();
+        [JsonPropertyName("names")] public List<string> Names = new();
     }
 
     public static void Load(string folder)
@@ -31,7 +33,7 @@ public static class RealPlayers
         _path = Path.Combine(folder, "players.json");
         try
         {
-            if (File.Exists(_path) && JsonConvert.DeserializeObject<Saved>(File.ReadAllText(_path)) is { } saved)
+            if (File.Exists(_path) && Json.Read<Saved>(File.ReadAllText(_path)) is { } saved)
             {
                 Ids.UnionWith(saved.Ids.Where(s => !string.IsNullOrEmpty(s)));
                 Names.UnionWith(saved.Names.Where(s => !string.IsNullOrEmpty(s)));
@@ -39,7 +41,7 @@ public static class RealPlayers
         }
         catch (Exception e)
         {
-            Plugin.Log.LogWarning($"Couldn't read {_path}, starting a new list of real players: {e.Message}");
+            Plugin.Logger.LogWarning($"Couldn't read {_path}, starting a new list of real players: {e.Message}");
         }
     }
 
@@ -55,11 +57,11 @@ public static class RealPlayers
 
         try
         {
-            File.WriteAllText(_path, JsonConvert.SerializeObject(new Saved { Ids = Ids.ToList(), Names = Names.ToList() }, Formatting.Indented));
+            File.WriteAllText(_path, Json.Write(new Saved { Ids = Ids.ToList(), Names = Names.ToList() }));
         }
         catch (Exception e)
         {
-            Plugin.Log.LogWarning($"Couldn't save {_path}: {e.Message}");
+            Plugin.Logger.LogWarning($"Couldn't save {_path}: {e.Message}");
         }
     }
 
@@ -98,14 +100,16 @@ public static class RealPlayers
 }
 
 /// <summary>Every player joining a raid, local or (with Fika) remote: note the real ones.</summary>
-[HarmonyPatch(typeof(GameWorld), nameof(GameWorld.RegisterPlayer))]
-public static class RealPlayerSeenPatch
+public sealed class RealPlayerSeenPatch : NamePlatePatch
 {
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(GameWorld), nameof(GameWorld.RegisterPlayer));
+
+    [PatchPostfix]
     public static void Postfix(IPlayer iPlayer)
     {
         try
         {
-            if (iPlayer is Player player && player.Profile?.Info is { } info
+            if (iPlayer?.TryCast<Player>() is Player player && player.Profile?.Info is { } info
                 && info.Side is EPlayerSide.Bear or EPlayerSide.Usec
                 && !BotLooks.IsPmcBot(info.Settings?.Role ?? WildSpawnType.assault))
             {

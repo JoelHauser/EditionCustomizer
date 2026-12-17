@@ -1,3 +1,5 @@
+using SPTushonka.Reflection.Il2Cpp;
+using Il2CppInterop.Runtime;
 using System;
 using UnityEngine;
 using UnityEngine.UI;
@@ -11,6 +13,8 @@ namespace NamePlate.Client;
 /// </summary>
 public class IconAnimator : MonoBehaviour
 {
+    public IconAnimator(System.IntPtr pointer) : base(pointer) { }
+
     private const string HaloName = "NamePlate_Halo";
     private static Sprite _haloSprite;
 
@@ -59,9 +63,9 @@ public class IconAnimator : MonoBehaviour
     {
         Restore();
         _image = image;
-        var rect = (RectTransform)transform;
+        var rect = transform.Cast<RectTransform>();
         _baseScale = rect.localScale;
-        _floatOffset = Vector2.zero;
+        _floatOffset = UMath.Vector2Zero;
         _floatWritten = null;
         _captured = true;
         _motion = motion;
@@ -92,9 +96,9 @@ public class IconAnimator : MonoBehaviour
             return;
         }
 
-        var rect = (RectTransform)transform;
+        var rect = transform.Cast<RectTransform>();
         rect.localScale = _baseScale;
-        SetFloat(rect, Vector2.zero);
+        SetFloat(rect, UMath.Vector2Zero);
         _captured = false;
     }
 
@@ -122,28 +126,28 @@ public class IconAnimator : MonoBehaviour
             }
         }
 
-        var rect = (RectTransform)transform;
+        var rect = transform.Cast<RectTransform>();
         switch (_motion.Effect)
         {
             case "pulse":
-                var grow = 1f + 0.12f * Mathf.Sin(time * 2f * Mathf.PI * 1.1f);
+                var grow = 1f + 0.12f * UMath.Sin(time * 2f * Mathf.PI * 1.1f);
                 ScaleAboutCenter(rect, grow, grow);
                 break;
             // An animated icon already moves: turning it over too (a coin spinning two ways) looks broken
             case "flip" when _motion.Frames == null:
-                ScaleAboutCenter(rect, Mathf.Cos(time * Mathf.PI * 0.9f), 1f);
+                ScaleAboutCenter(rect, UMath.Cos(time * Mathf.PI * 0.9f), 1f);
                 break;
             case "float":
-                SetFloat(rect, new Vector2(0f, rect.rect.height * 0.12f * Mathf.Sin(time * 2f * Mathf.PI * 0.7f)));
+                SetFloat(rect, new Vector2 { x = 0f, y = UMath.Height(rect.rect) * 0.12f * UMath.Sin(time * 2f * Mathf.PI * 0.7f) });
                 break;
             case "glow":
                 if (_halo != null)
                 {
                     var c = _motion.Tint;
-                    _halo.color = new Color(c.r, c.g, c.b, 0.35f + 0.25f * (0.5f + 0.5f * Mathf.Sin(time * 2f * Mathf.PI * 0.8f)));
-                    var halo = (RectTransform)_halo.transform;
-                    halo.position = rect.TransformPoint(rect.rect.center);
-                    halo.sizeDelta = rect.rect.size * 2f;
+                    _halo.color = new Color { r = c.r, g = c.g, b = c.b, a = 0.35f + 0.25f * (0.5f + 0.5f * UMath.Sin(time * 2f * Mathf.PI * 0.8f)) };
+                    var halo = _halo.transform.Cast<RectTransform>();
+                    halo.position = rect.TransformPoint(UMath.ToVector3(UMath.Center(rect.rect)));
+                    halo.sizeDelta = UMath.Mul(UMath.Size(rect.rect), 2f);
                 }
 
                 break;
@@ -155,10 +159,10 @@ public class IconAnimator : MonoBehaviour
     // pivot's drift is taken back with an offset on top of the layout's position.
     private void ScaleAboutCenter(RectTransform rect, float x, float y)
     {
-        rect.localScale = new Vector3(_baseScale.x * x, _baseScale.y * y, _baseScale.z);
-        var size = rect.rect.size;
-        var middle = new Vector2((0.5f - rect.pivot.x) * size.x, (0.5f - rect.pivot.y) * size.y);
-        SetFloat(rect, new Vector2(_baseScale.x * (1f - x) * middle.x, _baseScale.y * (1f - y) * middle.y));
+        rect.localScale = new Vector3 { x = _baseScale.x * x, y = _baseScale.y * y, z = _baseScale.z };
+        var size = UMath.Size(rect.rect);
+        var middle = new Vector2 { x = (0.5f - rect.pivot.x) * size.x, y = (0.5f - rect.pivot.y) * size.y };
+        SetFloat(rect, new Vector2 { x = _baseScale.x * (1f - x) * middle.x, y = _baseScale.y * (1f - y) * middle.y });
     }
 
     // Moves the icon by an offset from where its layout put it. If the layout has placed it again
@@ -166,15 +170,15 @@ public class IconAnimator : MonoBehaviour
     private void SetFloat(RectTransform rect, Vector2 offset)
     {
         var position = rect.anchoredPosition;
-        var basePosition = _floatWritten is { } written && (position - written).sqrMagnitude < 0.0001f ? position - _floatOffset : position;
-        if (offset == Vector2.zero && _floatOffset == Vector2.zero)
+        var basePosition = _floatWritten is { } written && UMath.SqrMagnitude((UMath.Sub(position, written))) < 0.0001f ? UMath.Sub(position, _floatOffset) : position;
+        if (UMath.Eq(offset, UMath.Vector2Zero) && UMath.Eq(_floatOffset, UMath.Vector2Zero))
         {
             return;
         }
 
-        rect.anchoredPosition = basePosition + offset;
+        rect.anchoredPosition = UMath.Add(basePosition, offset);
         _floatOffset = offset;
-        _floatWritten = offset == Vector2.zero ? null : basePosition + offset;
+        _floatWritten = UMath.Eq(offset, UMath.Vector2Zero) ? null : UMath.Add(basePosition, offset);
     }
 
     // A soft disc behind the icon: a sibling drawn before it, kept out of any layout
@@ -189,7 +193,7 @@ public class IconAnimator : MonoBehaviour
             }
 
             var existing = parent.Find(HaloName);
-            var go = existing != null ? existing.gameObject : new GameObject(HaloName, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            var go = existing != null ? existing.gameObject : Il2CppCompat.NewObject(HaloName, Il2CppType.Of<RectTransform>(), Il2CppType.Of<Image>(), Il2CppType.Of<LayoutElement>());
             go.transform.SetParent(parent, false);
             go.GetComponent<LayoutElement>().ignoreLayout = true;
             _halo = go.GetComponent<Image>();
@@ -202,7 +206,7 @@ public class IconAnimator : MonoBehaviour
         {
             _halo.transform.SetSiblingIndex(transform.GetSiblingIndex());
         }
-        _halo.color = new Color(tint.r, tint.g, tint.b, 0.5f);
+        _halo.color = new Color { r = tint.r, g = tint.g, b = tint.b, a = 0.5f };
         _halo.gameObject.SetActive(true);
     }
 
@@ -239,21 +243,21 @@ public class IconAnimator : MonoBehaviour
         }
 
         const int size = 64;
-        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "NamePlate halo", filterMode = FilterMode.Bilinear };
+        var texture = (new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "NamePlate halo", filterMode = FilterMode.Bilinear }).KeepLoaded();
         for (var y = 0; y < size; y++)
         {
             for (var x = 0; x < size; x++)
             {
                 var dx = (x + 0.5f) / size * 2f - 1f;
                 var dy = (y + 0.5f) / size * 2f - 1f;
-                var falloff = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
-                texture.SetPixel(x, y, new Color(1f, 1f, 1f, falloff * falloff));
+                var falloff = UMath.Clamp01(1f - UMath.Sqrt(dx * dx + dy * dy));
+                texture.SetPixel(x, y, new Color { r = 1f, g = 1f, b = 1f, a = falloff * falloff });
             }
         }
 
         texture.Apply();
         texture.hideFlags = HideFlags.DontUnloadUnusedAsset;
-        _haloSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        _haloSprite = (Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2 { x = 0.5f, y = 0.5f }, 100f)).KeepLoaded();
         _haloSprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
         return _haloSprite;
     }

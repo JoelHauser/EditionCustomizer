@@ -1,3 +1,4 @@
+using Il2CppInterop.Runtime;
 using System;
 using System.Linq;
 using EFT;
@@ -21,7 +22,7 @@ public static class MenuOverhaulCompat
     private const string ControllerType = "MoxoPixel.MenuOverhaul.Helpers.PlayerProfileStatsController";
     private const string IconName = "NamePlate_Icon";
 
-    public static void TryPatch(Harmony harmony)
+    public static void TryPatch()
     {
         var type = AccessTools.TypeByName(ControllerType);
         var method = type == null ? null : AccessTools.Method(type, "UpdateTextColors", new[] { typeof(GameObject) });
@@ -33,13 +34,24 @@ public static class MenuOverhaulCompat
         try
         {
             // Every color refresh it does comes through here, after it sets the nickname
-            harmony.Patch(method, postfix: new HarmonyMethod(typeof(MenuOverhaulCompat), nameof(Postfix)));
-            Plugin.Log.LogInfo("MoxoPixel Menu Overhaul found: your icon and name colors go on its main screen name");
+            new UpdateTextColorsPatch(method).Enable();
+            Plugin.Logger.LogInfo("MoxoPixel Menu Overhaul found: your icon and name colors go on its main screen name");
         }
         catch (Exception e)
         {
-            Plugin.Log.LogWarning($"MoxoPixel Menu Overhaul found, but couldn't hook its name: {e.Message}");
+            Plugin.Logger.LogWarning($"MoxoPixel Menu Overhaul found, but couldn't hook its name: {e.Message}");
         }
+    }
+
+    /// <summary>Its UpdateTextColors, found at run time (SPT 5: ModulePatch).</summary>
+    private sealed class UpdateTextColorsPatch : NamePlateTargetPatch
+    {
+        internal UpdateTextColorsPatch(System.Reflection.MethodBase target) : base(target)
+        {
+        }
+
+        [SPTushonka.Reflection.Patching.PatchPostfix]
+        private static void Postfix(GameObject clonedPlayerModelView) => MenuOverhaulCompat.Postfix(clonedPlayerModelView);
     }
 
     public static void Postfix(GameObject clonedPlayerModelView)
@@ -78,7 +90,7 @@ public static class MenuOverhaulCompat
         }
         catch (Exception e)
         {
-            Plugin.Log.LogWarning($"Couldn't style the Menu Overhaul name: {e.Message}");
+            Plugin.Logger.LogWarning($"Couldn't style the Menu Overhaul name: {e.Message}");
         }
     }
 
@@ -86,7 +98,7 @@ public static class MenuOverhaulCompat
     // label's own layout (it sizes to its text) is untouched.
     private static void SetIcon(TextMeshProUGUI label, Sprite sprite, IconTable.IconMotion motion = null)
     {
-        var existing = label.transform.Cast<Transform>().FirstOrDefault(t => t.name == IconName);
+        var existing = label.transform.Find(IconName) /* direct child by name; Transform is not enumerable on IL2CPP */;
         if (sprite == null)
         {
             if (existing != null)
@@ -104,18 +116,18 @@ public static class MenuOverhaulCompat
         }
         else
         {
-            icon = new GameObject(IconName, typeof(RectTransform), typeof(Image));
+            icon = Il2CppCompat.NewObject(IconName, Il2CppType.Of<RectTransform>(), Il2CppType.Of<Image>());
             icon.transform.SetParent(label.transform, false);
             icon.GetComponent<Image>().preserveAspect = true;
             icon.GetComponent<Image>().raycastTarget = false;
         }
 
-        var rect = (RectTransform)icon.transform;
+        var rect = icon.transform.Cast<RectTransform>();
         var size = label.fontSize * 0.75f;
-        rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
-        rect.pivot = new Vector2(1f, 0.5f);
-        rect.sizeDelta = new Vector2(size, size);
-        rect.anchoredPosition = new Vector2(-size * 0.3f, 0f);
+        rect.anchorMin = rect.anchorMax = new Vector2 { x = 0f, y = 0.5f };
+        rect.pivot = new Vector2 { x = 1f, y = 0.5f };
+        rect.sizeDelta = new Vector2 { x = size, y = size };
+        rect.anchoredPosition = new Vector2 { x = -size * 0.3f, y = 0f };
         icon.GetComponent<Image>().sprite = sprite;
         icon.SetActive(true);
         IconAnimator.Attach(icon.GetComponent<Image>(), motion);

@@ -109,6 +109,9 @@ public class GameAssets
             var usedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var textures = new Dictionary<long, (byte[] Bgra, int Width, int Height)?>();
             var all = file.file.GetAssetsOfType(AssetClassID.Sprite);
+            var newSprites = SpriteLayout.Needed(file.file.Metadata.UnityVersion);
+            var atlases = newSprites ? new SpriteLayout.AtlasLookup(file) : null;
+            var rotatedSkipped = 0;
             var done = 0;
             var failed = 0;
 
@@ -119,22 +122,42 @@ public class GameAssets
                     progress?.Report($"Reading game icons... {done} / {all.Count}");
                 }
 
-                var sprite = manager.GetBaseField(file, info);
+                // Unity 6000.5+ (SPT 5) Sprites need the newer layout; the bundled tpk predates it.
+                var sprite = newSprites ? SpriteLayout.Read(file, info) : manager.GetBaseField(file, info);
                 var name = sprite["m_Name"].AsString;
                 spriteNames[info.PathId] = name;
 
                 var rd = sprite["m_RD"];
                 var rect = rd["textureRect"];
+                float rectX = rect["x"].AsFloat, rectY = rect["y"].AsFloat;
                 var width = (int)Math.Round(rect["width"].AsFloat);
                 var height = (int)Math.Round(rect["height"].AsFloat);
                 var texture = rd["texture"];
+                var fileId = texture["m_FileID"].AsInt;
+                var pathId = texture["m_PathID"].AsLong;
+
+                // 1.3.5 (SPT 5): an atlas-packed sprite has no texture of its own; its pixels are
+                // where its atlas's render data says.
+                if (atlases != null && fileId == 0 && pathId == 0 && atlases.Find(sprite) is { } placed)
+                {
+                    if (placed.Rotation != 0)
+                    {
+                        rotatedSkipped++;
+                        continue;
+                    }
+                    pathId = placed.TexturePathId;
+                    rectX = placed.X;
+                    rectY = placed.Y;
+                    width = (int)Math.Round(placed.Width);
+                    height = (int)Math.Round(placed.Height);
+                }
+
                 if (width <= 0 || height <= 0 || width > MaxIconSize || height > MaxIconSize
-                    || texture["m_FileID"].AsInt != 0 || texture["m_PathID"].AsLong == 0)
+                    || fileId != 0 || pathId == 0)
                 {
                     continue;
                 }
 
-                var pathId = texture["m_PathID"].AsLong;
                 if (!textures.TryGetValue(pathId, out var decoded))
                 {
                     decoded = Decode(manager, file, pathId);
@@ -147,7 +170,7 @@ public class GameAssets
                 }
 
                 var fileName = FileNameFor(name, info.PathId, usedFiles);
-                var pixels = Crop(tex.Bgra, tex.Width, tex.Height, (int)rect["x"].AsFloat, (int)rect["y"].AsFloat, width, height);
+                var pixels = Crop(tex.Bgra, tex.Width, tex.Height, (int)rectX, (int)rectY, width, height);
                 try
                 {
                     Images.SavePng(Images.FromBgra(pixels, width, height), Path.Combine(_folder, fileName));
@@ -158,6 +181,11 @@ public class GameAssets
                     // One file that can't be written costs that icon, not the other thousand
                     failed++;
                 }
+            }
+
+            if (rotatedSkipped > 0)
+            {
+                progress?.Report($"{rotatedSkipped} atlas icon(s) are stored rotated and were left out");
             }
 
             if (failed > 0)
