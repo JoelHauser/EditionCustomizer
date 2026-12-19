@@ -13,19 +13,21 @@
   </PropertyGroup>
 
   <!--
-    SPT 5: compiled against the server assemblies in the install (there is no 5.0 NuGet), so the
-    build matches the server it runs on.  dotnet build -c Release -p:SPTPath="H:\SPT5.X"
+    SPT 5: compiled against the server assemblies in the install when one is given, so the build matches the
+    server it runs on:  dotnet build -c Release -p:SPTPath="H:\SPT5.X"
+    Without one (GitHub Actions), against SPT's 5.0 server packages on nuget.org, from the same server drop.
   -->
   <PropertyGroup>
     <SPTPath Condition="'$(SPTPath)' == ''">$(SPT_PATH)</SPTPath>
     <SPTRuntimePath>$(SPTPath.TrimEnd('\'))\SPT_Runtime</SPTRuntimePath>
+    <UseSptInstall Condition="'$(SPTPath)' != '' And Exists('$(SPTRuntimePath)\SPTarkov.Server.Core.dll')">true</UseSptInstall>
   </PropertyGroup>
 
   <Target Name="ValidateSPTPath" BeforeTargets="BeforeBuild">
-    <Error Condition="!Exists('$(SPTRuntimePath)\SPTarkov.Server.Core.dll')" Text="SPTPath ('$(SPTPath)') has no SPT_Runtime\SPTarkov.Server.Core.dll. e.g. -p:SPTPath=H:\SPT5.X" />
+    <Error Condition="'$(SPTPath)' != '' And '$(UseSptInstall)' != 'true'" Text="SPTPath ('$(SPTPath)') has no SPT_Runtime\SPTarkov.Server.Core.dll. e.g. -p:SPTPath=H:\SPT5.X" />
   </Target>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(UseSptInstall)' == 'true'">
     <Reference Include="SPTarkov.Server.Core"><HintPath>$(SPTRuntimePath)\SPTarkov.Server.Core.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="SPTarkov.Server.Web"><HintPath>$(SPTRuntimePath)\SPTarkov.Server.Web.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="SPTarkov.Reflection"><HintPath>$(SPTRuntimePath)\SPTarkov.Reflection.dll</HintPath><Private>false</Private></Reference>
@@ -33,5 +35,10 @@
     <Reference Include="SPTarkov.DI"><HintPath>$(SPTRuntimePath)\SPTarkov.DI.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="SemanticVersioning"><HintPath>$(SPTRuntimePath)\SemanticVersioning.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Spectre.Console"><HintPath>$(SPTRuntimePath)\Spectre.Console.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseSptInstall)' != 'true'">
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0-pre.202612181427" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Server.Web" Version="5.0.0-pre.202612181427" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>
