@@ -437,6 +437,8 @@ public class BotsConfig
     // starts on (the plugin does the same). Missing in an older file: everything on.
     [JsonPropertyName("knownIcons")] public List<string>? KnownIcons { get; set; }
     [JsonPropertyName("knownMotions")] public List<string>? KnownMotions { get; set; }
+    // By name; missing in a file from before 2.0.1, which knew the first 24
+    [JsonPropertyName("knownPresets")] public List<string>? KnownPresets { get; set; }
 
     /// <summary>Turns on what's new since the last save, then remembers it all as seen.</summary>
     public void TakeInNew(string[] pool)
@@ -444,6 +446,9 @@ public class BotsConfig
         Icons = (KnownIcons == null ? Icons.Concat(pool) : Icons.Concat(pool.Except(KnownIcons)))
             .Distinct().OrderBy(i => i, StringComparer.Ordinal).ToList();
         Motions = (KnownMotions == null ? Shared.Motions.All : Motions.Concat(Shared.Motions.All.Except(KnownMotions))).Distinct().ToList();
+        Palettes.AddRange(Shared.BotDefaults.NewPresets(KnownPresets)
+            .Where(n => !Palettes.Any(p => Shared.BotDefaults.SameColors(p, n))).Select(n => n.ToList()).ToList());
+        KnownPresets = [.. Shared.BotDefaults.PresetNames()];
         KnownIcons = [.. pool];
         KnownMotions = [.. Shared.Motions.All];
     }

@@ -3016,6 +3016,643 @@ def boomerang_frames(n):
     return [scaled(boomerang(), 0.82, 0.82).rotate(-360 * i / n, resample=Image.BICUBIC) for i in range(n)]
 
 
+# ---------------------------------------------------------------- batch 8
+
+
+def mask_of(draw):
+    """A mask drawn by draw(d), for clip()."""
+    img, d = canvas()
+    draw(d)
+    return img
+
+
+def shifted(tones, dx, dy):
+    return tones.transform(tones.size, Image.AFFINE, (1, 0, -dx, 0, 1, -dy), resample=Image.BICUBIC)
+
+
+def turned(tones, deg, center=(128, 128)):
+    return tones.rotate(deg, resample=Image.BICUBIC, center=center)
+
+
+def power_tones(glow=FULL):
+    img, d = canvas()
+    d.arc((30, 38, 226, 234), -52, 232, fill=glow, width=32)
+    for a in (-52, 232):
+        x, y = 128 + 82 * math.cos(math.radians(a)), 136 + 82 * math.sin(math.radians(a))
+        d.ellipse((x - 16, y - 16, x + 16, y + 16), fill=glow)
+    d.rounded_rectangle((110, 16, 146, 134), 18, fill=0)
+    d.rounded_rectangle((112, 18, 144, 130), 16, fill=FULL)
+    return img
+
+
+def power():
+    return power_tones()
+
+
+def wifi_tones(lit=3):
+    img, d = canvas()
+    for k, r in enumerate((62, 116, 170)):
+        d.arc((128 - r, 206 - r, 128 + r, 206 + r), 222, 318, fill=FULL if k < lit else DEEP, width=30)
+    d.ellipse((104, 182, 152, 230), fill=FULL)
+    return img
+
+
+def wifi():
+    return shifted(wifi_tones(), 0, -8)
+
+
+def play():
+    img, d = canvas()
+    d.ellipse((16, 16, 240, 240), fill=FULL)
+    d.ellipse((38, 38, 218, 218), fill=DEEP)
+    d.polygon([(100, 74), (100, 182), (190, 128)], fill=255)
+    return img
+
+
+def medal():
+    img, d = canvas()
+    d.polygon([(66, 10), (112, 10), (146, 96), (104, 112)], fill=DEEP)
+    d.polygon([(190, 10), (144, 10), (110, 96), (152, 112)], fill=SHADE)
+    d.ellipse((58, 88, 198, 228), fill=FULL)
+    d.ellipse((76, 106, 180, 210), fill=SHADE)
+    d.polygon(poly_star(128, 160, 44, 19, 5), fill=FULL)
+    return img
+
+
+def laurel():
+    img, d = canvas()
+    for side in (-1, 1):
+        d.arc((44, 24, 212, 224), 90 if side < 0 else -70, 250 if side < 0 else 90, fill=DEEP, width=9)
+        for k in range(6):
+            a = math.radians(108 + k * 26) if side < 0 else math.radians(72 - k * 26)
+            cx, cy = 128 + 84 * math.cos(a), 124 + 100 * math.sin(a)
+            for lean, tone in ((-34, FULL), (34, SHADE)):
+                heading = math.degrees(a) + (90 if side < 0 else -90) + lean
+                hx, hy = math.cos(math.radians(heading)), math.sin(math.radians(heading))
+                nx, ny = -hy, hx
+                d.polygon([(cx, cy), (cx + 24 * hx + 13 * nx, cy + 24 * hy + 13 * ny), (cx + 52 * hx, cy + 52 * hy),
+                           (cx + 24 * hx - 13 * nx, cy + 24 * hy - 13 * ny)], fill=tone)
+    return scaled(img, 0.92, 0.92)
+
+
+def scales():
+    img, d = canvas()
+    d.rectangle((119, 34, 137, 214), fill=FULL)
+    d.rounded_rectangle((74, 208, 182, 234), 10, fill=SHADE)
+    d.rounded_rectangle((34, 48, 222, 64), 8, fill=FULL)
+    d.ellipse((112, 18, 144, 50), fill=FULL)
+    for cx in (52, 204):
+        d.line((cx, 60, cx - 36, 146), fill=SHADE, width=7)
+        d.line((cx, 60, cx + 36, 146), fill=SHADE, width=7)
+        d.chord((cx - 46, 104, cx + 46, 188), 0, 180, fill=FULL)
+    return img
+
+
+def telescope():
+    img, d = canvas()
+    for x in (66, 128, 190):
+        d.line((128, 150, x, 240), fill=DEEP, width=14)
+    tube, t = canvas()
+    t.rounded_rectangle((136, 70, 244, 142), 8, fill=FULL)
+    t.rounded_rectangle((62, 80, 142, 132), 6, fill=SHADE)
+    t.rounded_rectangle((14, 88, 66, 124), 6, fill=FULL)
+    t.rectangle((214, 62, 244, 150), fill=SHADE)
+    tube = turned(tube, 24, (128, 118))
+    img.paste(tube, mask=tube.point(lambda v: 255 if v else 0))
+    d.ellipse((112, 126, 144, 158), fill=SHADE)
+    return img
+
+
+def tshirt():
+    img, d = canvas()
+    d.polygon([(88, 26), (168, 26), (246, 78), (212, 130), (188, 114), (188, 236), (68, 236), (68, 114), (44, 130), (10, 78)], fill=FULL)
+    d.polygon([(188, 114), (212, 130), (246, 78), (188, 40)], fill=SHADE)
+    d.polygon([(68, 114), (44, 130), (10, 78), (68, 40)], fill=SHADE)
+    d.ellipse((92, -6, 164, 58), fill=0)
+    return img
+
+
+def cap():
+    img, d = canvas()
+    d.pieslice((22, 44, 190, 252), 180, 360, fill=FULL)
+    d.pieslice((66, 44, 146, 252), 180, 360, fill=SHADE)
+    d.rectangle((22, 146, 190, 166), fill=FULL)
+    d.ellipse((94, 32, 118, 56), fill=FULL)
+    d.polygon([(22, 154), (190, 146), (238, 166), (250, 188), (232, 194), (170, 180), (22, 182)], fill=DEEP)
+    return img
+
+
+def pretzel():
+    img, d = canvas()
+    pts = []
+    for i in range(121):
+        t = i / 120
+        a = math.radians(-215 + 250 * t)
+        pts.append((128 + 100 * math.cos(a), 118 + 84 * math.sin(a)))
+    trail(d, pts, 21, 21, FULL)
+    trail(d, [(210, 166), (178, 206), (134, 178), (100, 128), (74, 84)], 21, 19, SHADE)
+    trail(d, [(46, 166), (78, 206), (122, 178), (156, 128), (182, 84)], 21, 19, FULL)
+    for x, y in ((40, 96), (92, 44), (164, 44), (216, 96), (78, 192), (178, 192)):
+        d.rectangle((x - 6, y - 6, x + 6, y + 6), fill=DEEP)
+    return img
+
+
+def teapot():
+    img, d = canvas()
+    d.arc((166, 86, 250, 184), -100, 110, fill=SHADE, width=20)
+    d.polygon([(66, 176), (4, 92), (34, 84), (92, 130)], fill=SHADE)
+    d.ellipse((44, 80, 206, 226), fill=FULL)
+    d.rectangle((84, 212, 166, 232), fill=SHADE)
+    d.chord((76, 54, 174, 122), 180, 360, fill=SHADE)
+    d.ellipse((110, 30, 140, 60), fill=FULL)
+    d.arc((66, 102, 150, 206), 150, 230, fill=SHADE, width=10)
+    return img
+
+
+def lips():
+    img, d = canvas()
+    d.polygon([(8, 122), (62, 80), (98, 62), (128, 80), (158, 62), (194, 80), (248, 122), (190, 128), (66, 128)], fill=SHADE)
+    d.chord((22, 34, 234, 208), 0, 180, fill=FULL)
+    d.polygon([(8, 122), (128, 114), (248, 122), (128, 142)], fill=0)
+    d.ellipse((92, 160, 140, 176), fill=255)
+    return img
+
+
+def galaxy_tones(turn=0.0):
+    img, d = canvas()
+    for arm in range(3):
+        for i in range(120):
+            t = i / 119
+            a = math.radians(turn + arm * 120 + 290 * t)
+            r = 22 + 88 * t
+            w = 25 * (1 - t) + 6
+            x, y = 128 + r * math.cos(a), 128 + r * math.sin(a)
+            d.ellipse((x - w, y - w, x + w, y + w), fill=int(FULL - 125 * t))
+    d.ellipse((94, 94, 162, 162), fill=255)
+    return img
+
+
+def galaxy():
+    return galaxy_tones()
+
+
+def whistle():
+    img, d = canvas()
+    d.ellipse((18, 84, 160, 226), fill=FULL)
+    d.polygon([(90, 84), (244, 84), (244, 136), (150, 150)], fill=FULL)
+    d.rectangle((216, 84, 244, 136), fill=SHADE)
+    d.polygon([(120, 84), (166, 84), (150, 112), (120, 112)], fill=0)
+    d.ellipse((58, 124, 120, 186), fill=DEEP)
+    d.arc((66, 34, 118, 92), 0, 360, fill=SHADE, width=12)
+    return img
+
+
+def barrel():
+    img, d = canvas()
+    d.rounded_rectangle((46, 20, 210, 236), 34, fill=FULL)
+    d.ellipse((30, 40, 226, 216), fill=FULL)
+    for x in (88, 128, 168):
+        d.line((x, 22, x, 234), fill=SHADE, width=7)
+    for y in (58, 180):
+        d.rectangle((34, y, 222, y + 22), fill=DEEP)
+    shape, s = canvas()
+    s.rounded_rectangle((46, 20, 210, 236), 34, fill=255)
+    s.ellipse((30, 40, 226, 216), fill=255)
+    return clip(img, shape)
+
+
+def eyes_and_shine(d, s, points, r):
+    for x, y in points:
+        d.ellipse((x - r, y - r, x + r, y + r), fill=FULL)
+        q = r * 0.4
+        s.ellipse((x - r * 0.45 - q, y - r * 0.45 - q, x - r * 0.45 + q, y - r * 0.45 + q), fill=FULL)
+
+
+def koala():
+    fur, d = canvas()
+    for x in (48, 208):
+        d.ellipse((x - 46, 34, x + 46, 126), fill=FULL)
+    inner, i = canvas()
+    for x in (48, 208):
+        i.ellipse((x - 27, 54, x + 27, 108), fill=FULL)
+    head, h = canvas()
+    h.ellipse((42, 46, 214, 232), fill=FULL)
+    dark, k = canvas()
+    shine, s = canvas()
+    eyes_and_shine(k, s, ((86, 124), (170, 124)), 13)
+    k.ellipse((104, 122, 152, 192), fill=FULL)
+    s.ellipse((114, 132, 126, 150), fill=DEEP)
+    return [(fur, "#8E9AA8"), (inner, "#F0C4CE"), (head, "#9FACBA"), (dark, "#333A46"), (shine, "#F2F4F7")]
+
+
+def sheep():
+    wool, d = canvas()
+    for k in range(9):
+        a = math.radians(k * 40 - 90)
+        x, y = 128 + 72 * math.cos(a), 118 + 66 * math.sin(a)
+        d.ellipse((x - 42, y - 42, x + 42, y + 42), fill=FULL)
+    d.ellipse((60, 52, 196, 190), fill=FULL)
+    face, f = canvas()
+    f.ellipse((12, 104, 84, 142), fill=SHADE)
+    f.ellipse((172, 104, 244, 142), fill=SHADE)
+    f.ellipse((74, 82, 182, 236), fill=FULL)
+    tuft, t = canvas()
+    for x in (98, 128, 158):
+        t.ellipse((x - 25, 56, x + 25, 106), fill=FULL)
+    white, w = canvas()
+    dark, k = canvas()
+    for x in (104, 152):
+        w.ellipse((x - 14, 124, x + 14, 154), fill=FULL)
+        k.ellipse((x - 6, 134, x + 8, 150), fill=FULL)
+    k.line((118, 200, 128, 210, 138, 200), fill=FULL, width=6)
+    return [(wool, "#F0EDE4"), (face, "#5B5F6B"), (tuft, "#F0EDE4"), (white, "#F2F4F7"), (dark, "#22262E")]
+
+
+def raccoon():
+    fur, d = canvas()
+    d.polygon([(34, 118), (40, 24), (112, 70)], fill=FULL)
+    d.polygon([(222, 118), (216, 24), (144, 70)], fill=FULL)
+    d.polygon([(8, 146), (54, 74), (128, 50), (202, 74), (248, 146), (178, 214), (128, 236), (78, 214)], fill=FULL)
+    light, l = canvas()
+    l.polygon([(54, 104), (100, 82), (118, 116), (60, 116)], fill=FULL)
+    l.polygon([(202, 104), (156, 82), (138, 116), (196, 116)], fill=FULL)
+    l.ellipse((88, 146, 168, 234), fill=FULL)
+    mask, m = canvas()
+    m.polygon([(22, 150), (62, 112), (114, 116), (116, 152), (76, 180), (44, 170)], fill=FULL)
+    m.polygon([(234, 150), (194, 112), (142, 116), (140, 152), (180, 180), (212, 170)], fill=FULL)
+    m.ellipse((108, 172, 148, 202), fill=FULL)
+    m.polygon([(54, 84), (56, 46), (86, 68)], fill=FULL)
+    m.polygon([(202, 84), (200, 46), (170, 68)], fill=FULL)
+    eyes, e = canvas()
+    for x in (84, 172):
+        e.ellipse((x - 13, 130, x + 13, 156), fill=FULL)
+    pupil, p = canvas()
+    for x in (86, 170):
+        p.ellipse((x - 6, 137, x + 6, 151), fill=FULL)
+    return [(fur, "#8C96A3"), (light, "#EEF0F2"), (mask, "#363C48"), (eyes, "#FFFFFF"), (pupil, "#1B1E25")]
+
+
+def hedgehog():
+    spikes, d = canvas()
+    d.polygon(poly_star(112, 128, 112, 84, 17, rot=-80), fill=FULL)
+    inner, i = canvas()
+    i.polygon(poly_star(118, 134, 82, 58, 13, rot=-70), fill=FULL)
+    face, f = canvas()
+    f.polygon([(110, 118), (170, 96), (246, 160), (240, 176), (178, 214), (96, 214)], fill=FULL)
+    f.ellipse((62, 116, 170, 218), fill=FULL)
+    f.ellipse((98, 74, 140, 118), fill=SHADE)
+    f.ellipse((72, 200, 112, 232), fill=SHADE)
+    f.ellipse((142, 200, 182, 232), fill=SHADE)
+    dark, k = canvas()
+    shine, s = canvas()
+    eyes_and_shine(k, s, ((166, 146),), 13)
+    k.ellipse((228, 150, 254, 176), fill=FULL)
+    return [(spikes, "#6E4B33"), (inner, "#8D6344"), (face, "#F0D2A8"), (dark, "#2A2420"), (shine, "#FFFFFF")]
+
+
+def axolotl():
+    gills, g = canvas()
+    for side in (-1, 1):
+        for dy, ex in ((-56, 100), (-6, 118), (44, 100)):
+            x0, y0 = 128 + side * 62, 138 + dy * 0.4
+            trail(g, [(x0, y0), (128 + side * ex, 132 + dy)], 17, 10, FULL)
+    head, h = canvas()
+    h.ellipse((40, 66, 216, 222), fill=FULL)
+    blush, b = canvas()
+    b.ellipse((58, 154, 92, 176), fill=FULL)
+    b.ellipse((164, 154, 198, 176), fill=FULL)
+    dark, k = canvas()
+    shine, s = canvas()
+    eyes_and_shine(k, s, ((82, 132), (174, 132)), 14)
+    k.arc((102, 138, 154, 184), 20, 160, fill=FULL, width=8)
+    return [(gills, "#E8487F"), (head, "#FFB3CB"), (blush, "#FF86AB"), (dark, "#3A2833"), (shine, "#FFFFFF")]
+
+
+def toast():
+    crust, d = canvas()
+    d.rounded_rectangle((34, 74, 222, 236), 22, fill=FULL)
+    d.ellipse((16, 20, 138, 134), fill=FULL)
+    d.ellipse((118, 20, 240, 134), fill=FULL)
+    crumb, c = canvas()
+    c.rounded_rectangle((54, 80, 202, 216), 14, fill=FULL)
+    c.ellipse((38, 40, 136, 126), fill=FULL)
+    c.ellipse((120, 40, 218, 126), fill=FULL)
+    butter, b = canvas()
+    b.polygon(rotate_pts(rect_pts(92, 104, 164, 168), 128, 136, -14), fill=FULL)
+    b.polygon(rotate_pts(rect_pts(92, 154, 164, 168), 128, 136, -14), fill=SHADE)
+    return [(crust, "#B8703A"), (crumb, "#F3CE93"), (butter, "#FFE15A")]
+
+
+def pancakes():
+    plate, p = canvas()
+    p.ellipse((6, 188, 250, 244), fill=FULL)
+    stack = []
+    for y, tone in ((158, SHADE), (124, 205), (90, FULL)):
+        cake, d = canvas()
+        d.rounded_rectangle((32, y, 224, y + 58), 28, fill=tone)
+        stack.append((cake, "#D98E4A"))
+        top, t = canvas()
+        t.ellipse((36, y - 6, 220, y + 38), fill=tone)
+        stack.append((top, "#F2C078"))
+    syrup, s = canvas()
+    s.ellipse((62, 88, 194, 120), fill=FULL)
+    for x, bottom in ((74, 154), (112, 178), (166, 144)):
+        s.rounded_rectangle((x, 102, x + 22, bottom), 11, fill=FULL)
+    butter, b = canvas()
+    b.polygon([(128, 58), (170, 76), (128, 94), (86, 76)], fill=FULL)
+    b.polygon([(86, 76), (128, 94), (128, 114), (86, 96)], fill=SHADE)
+    b.polygon([(170, 76), (128, 94), (128, 114), (170, 96)], fill=205)
+    return [(plate, "#DDE3EA")] + stack + [(syrup, "#8A3F17"), (butter, "#FFE15A")]
+
+
+def ramen():
+    sticks, k = canvas()
+    k.line((150, 112, 214, 4), fill=FULL, width=11)
+    k.line((176, 112, 244, 14), fill=SHADE, width=11)
+    broth, b = canvas()
+    b.ellipse((14, 78, 242, 142), fill=FULL)
+    noodles, n = canvas()
+    for x in (34, 62, 90):
+        n.arc((x, 82, x + 56, 132), 160, 380, fill=FULL, width=9)
+    egg_w, e = canvas()
+    e.ellipse((122, 78, 186, 128), fill=FULL)
+    yolk, y = canvas()
+    y.ellipse((140, 90, 170, 116), fill=FULL)
+    nori, r = canvas()
+    r.polygon([(186, 54), (226, 62), (218, 122), (182, 118)], fill=FULL)
+    bowl, w = canvas()
+    w.chord((14, -8, 242, 226), 0, 180, fill=FULL)
+    w.rectangle((14, 108, 242, 126), fill=255)
+    w.rectangle((82, 216, 174, 240), fill=SHADE)
+    band, a = canvas()
+    a.rectangle((0, 140, 256, 156), fill=FULL)
+    band = clip(band, bowl)
+    return [(sticks, "#C98B5A"), (broth, "#E9A04B"), (noodles, "#FFE9A8"), (nori, "#2F5140"), (egg_w, "#FBFBF5"), (yolk, "#FFA62B"),
+            (bowl, "#D93A3F"), (band, "#F6EFE2")]
+
+
+def bubbletea_layers(phase=0.0):
+    straw, s = canvas()
+    s.polygon([(134, 90), (158, 90), (190, 0), (166, 0)], fill=FULL)
+    cup, c = canvas()
+    body = [(46, 74), (210, 74), (186, 242), (70, 242)]
+    c.polygon(body, fill=FULL)
+    foam, f = canvas()
+    f.polygon([(46, 74), (210, 74), (206, 104), (50, 104)], fill=FULL)
+    lid, l = canvas()
+    l.rounded_rectangle((34, 56, 222, 82), 12, fill=FULL)
+    pearls, p = canvas()
+    for k, (x, y) in enumerate(((92, 222), (122, 226), (152, 222), (106, 198), (138, 200), (166, 198), (92, 176), (124, 174), (158, 172))):
+        lift = 9 * math.sin(phase + k * 2.1) if y < 210 else 3 * math.sin(phase + k)
+        p.ellipse((x - 12, y - 12 + lift, x + 12, y + 12 + lift), fill=FULL)
+    pearls = clip(pearls, cup)
+    return [(straw, "#FF6FA8"), (cup, "#D9A878"), (foam, "#F7E7D2"), (pearls, "#3A2620"), (lid, "#E9EEF5")]
+
+
+def bubbletea():
+    return bubbletea_layers()
+
+
+def trafficcone():
+    cone, d = canvas()
+    d.polygon([(110, 14), (146, 14), (204, 212), (52, 212)], fill=FULL)
+    d.ellipse((110, 6, 146, 24), fill=FULL)
+    bands, b = canvas()
+    b.rectangle((0, 70, 256, 106), fill=FULL)
+    b.rectangle((0, 142, 256, 178), fill=FULL)
+    bands = clip(bands, cone)
+    foot, f = canvas()
+    f.rounded_rectangle((18, 206, 238, 240), 10, fill=SHADE)
+    return [(cone, "#FF7A1A"), (bands, "#F2F4F7"), (foot, "#FF7A1A")]
+
+
+def lifebuoy_layers(turn=0.0):
+    hole = mask_of(lambda d: (d.ellipse((14, 14, 242, 242), fill=255), d.ellipse((82, 82, 174, 174), fill=0)))
+    white, w = canvas()
+    w.ellipse((14, 14, 242, 242), fill=FULL)
+    red, r = canvas()
+    for k in range(4):
+        r.pieslice((14, 14, 242, 242), turn + k * 90 + 22, turn + k * 90 + 68, fill=FULL)
+    rope, o = canvas()
+    o.ellipse((72, 72, 184, 184), fill=DEEP)
+    return [(clip(white, hole), "#F2F4F7"), (clip(red, hole), "#E5373E"), (clip(rope, hole), "#C9D1D8")]
+
+
+def lifebuoy():
+    return lifebuoy_layers()
+
+
+def trafficlight_layers(lit=0):
+    box, d = canvas()
+    d.rounded_rectangle((66, 8, 190, 248), 30, fill=FULL)
+    for y in (30, 104, 178):
+        d.polygon([(66, y), (36, y), (66, y + 38)], fill=SHADE)
+        d.polygon([(190, y), (220, y), (190, y + 38)], fill=SHADE)
+    layers = [(box, "#4A5362")]
+    for k, (y, on, off) in enumerate(((52, "#FF4646", "#6B2A30"), (128, "#FFCB2E", "#6A5626"), (204, "#3FE067", "#22573A"))):
+        lamp, l = canvas()
+        l.ellipse((96, y - 32, 160, y + 32), fill=FULL)
+        layers.append((lamp, on if lit in (k, 3) else off))
+    return layers
+
+
+def trafficlight():
+    return trafficlight_layers(3)
+
+
+def discoball_layers(phase=0.0):
+    cord, c = canvas()
+    c.rectangle((122, 0, 134, 40), fill=FULL)
+    c.rounded_rectangle((104, 26, 152, 48), 6, fill=SHADE)
+    ball = mask_of(lambda d: d.ellipse((24, 36, 232, 244), fill=255))
+    base, b = canvas()
+    b.ellipse((24, 36, 232, 244), fill=DEEP)
+    palette = ["#8FD3FF", "#FF7AC8", "#C9A2FF", "#EAF2FF"]
+    tiles = [canvas() for _ in palette]
+    rows = 7
+    for row in range(rows):
+        v0, v1 = -90 + 180 * row / rows, -90 + 180 * (row + 1) / rows
+        y0, y1 = 140 + 104 * math.sin(math.radians(v0)), 140 + 104 * math.sin(math.radians(v1))
+        radius = 104 * math.cos(math.radians((v0 + v1) / 2))
+        for col in range(-1, 9):
+            # Tiles repeat every 4 columns of color, so a shift of 4 joins the loop
+            h0, h1 = -90 + 22.5 * (col + phase % 1), -90 + 22.5 * (col + 1 + phase % 1)
+            h0, h1 = max(-90, h0), min(90, h1)
+            if h1 <= h0:
+                continue
+            x0, x1 = 128 + radius * math.sin(math.radians(h0)), 128 + radius * math.sin(math.radians(h1))
+            pick = (col - int(math.floor(phase)) + row * 3) % 4
+            tone = FULL if (col - int(math.floor(phase)) + row) % 2 == 0 else 200
+            if x1 - x0 > 7:
+                tiles[pick][1].rectangle((x0 + 2, y0 + 2, x1 - 2, y1 - 2), fill=tone)
+    glint, g = canvas()
+    g.polygon(poly_star(84, 88, 34, 8, 4), fill=FULL)
+    return [(cord, "#7C8796"), (base, "#8894A8")] + [(clip(t[0], ball), p) for t, p in zip(tiles, palette)] + [(glint, "#FFFFFF")]
+
+
+def discoball():
+    return discoball_layers()
+
+
+def snowglobe_layers(phase=0.0):
+    globe = mask_of(lambda d: d.ellipse((22, 6, 234, 218), fill=255))
+    glass, g = canvas()
+    g.ellipse((22, 6, 234, 218), fill=FULL)
+    snow, s = canvas()
+    s.ellipse((-10, 152, 266, 290), fill=FULL)
+    tree_l, t = canvas()
+    for top, half, bottom in ((44, 34, 98), (76, 44, 134), (106, 54, 170)):
+        t.polygon([(128, top), (128 - half, bottom), (128 + half, bottom)], fill=FULL)
+        t.polygon([(128, top), (128, bottom), (128 + half, bottom)], fill=SHADE)
+    flakes, f = canvas()
+    # Each flake falls a whole number of globe heights per loop, so the loop joins
+    for k, (x, y) in enumerate(((58, 40), (92, 120), (176, 20), (204, 96), (74, 170), (188, 150), (120, 70), (150, 190))):
+        yy = 6 + (y + 180 * phase) % 180
+        xx = x + 7 * math.sin(2 * math.pi * (phase + k / 8))
+        f.ellipse((xx - 8, yy - 8, xx + 8, yy + 8), fill=FULL)
+    base, b = canvas()
+    b.polygon([(58, 196), (198, 196), (226, 246), (30, 246)], fill=FULL)
+    b.rectangle((44, 222, 212, 232), fill=SHADE)
+    return [(glass, "#4C8FD1"), (clip(snow, globe), "#F2F6FC"), (tree_l, "#2FA35A"), (clip(flakes, globe), "#FFFFFF"), (base, "#A5552F")]
+
+
+def snowglobe():
+    return snowglobe_layers()
+
+
+def lavalamp_layers(phase=0.0):
+    glass_pts = [(100, 34), (156, 34), (186, 186), (70, 186)]
+    glass, g = canvas()
+    g.polygon(glass_pts, fill=FULL)
+    blobs, b = canvas()
+    b.ellipse((66, 160, 190, 214), fill=FULL)
+    b.ellipse((102, 18, 154, 50), fill=FULL)
+    a = 2 * math.pi * phase
+    for k, (x, r) in enumerate(((114, 21), (143, 16), (126, 12))):
+        y = 112 + 60 * math.sin(a + k * 2.1)
+        stretch = 1 + 0.25 * math.cos(a + k * 2.1)
+        b.ellipse((x - r, y - r * stretch, x + r, y + r * stretch), fill=FULL)
+    cap_l, c = canvas()
+    c.polygon([(108, 4), (148, 4), (158, 36), (98, 36)], fill=FULL)
+    c.polygon([(66, 184), (190, 184), (164, 216), (92, 216)], fill=FULL)
+    c.polygon([(92, 214), (164, 214), (194, 250), (62, 250)], fill=SHADE)
+    return [(glass, "#7A35D9"), (clip(blobs, glass), "#FF5FA8"), (cap_l, "#C5CEDA")]
+
+
+def lavalamp():
+    return lavalamp_layers(0.05)
+
+
+def pinwheel_layers(turn=0.0):
+    stick, s = canvas()
+    s.rounded_rectangle((120, 100, 136, 252), 6, fill=FULL)
+    layers = [(stick, "#C98B5A")]
+    for k, color in enumerate(("#FF4D5E", "#FFD43B", "#3DB9FF", "#5BE36B")):
+        blade, d = canvas()
+        a = turn + k * 90
+        d.polygon(rotate_pts([(128, 100), (128, 0), (178, 30), (178, 58)], 128, 100, a), fill=FULL)
+        d.polygon(rotate_pts([(128, 100), (178, 30), (178, 58)], 128, 100, a), fill=SHADE)
+        layers.append((blade, color))
+    pin, p = canvas()
+    p.ellipse((114, 86, 142, 114), fill=FULL)
+    return layers + [(pin, "#F2F4F7")]
+
+
+def pinwheel():
+    return pinwheel_layers(12)
+
+
+# Animated
+
+
+def galaxy_frames(n):
+    # Three arms: a third of a turn looks the same, so it joins
+    return [galaxy_tones(120 * i / n) for i in range(n)]
+
+
+def wifi_frames(n):
+    # From full: a still thumbnail (the first frame) shows every arc
+    steps = [3, 3, 3, 0, 0, 1, 1, 2, 2, 3]
+    return [shifted(wifi_tones(steps[i % len(steps)]), 0, -8) for i in range(n)]
+
+
+def power_frames(n):
+    return [power_tones(int(178 + 77 * math.cos(2 * math.pi * i / n))) for i in range(n)]
+
+
+def snowflake_frames(n):
+    return [turned(scaled(snowflake(), 0.96, 0.96), -60 * i / n) for i in range(n)]
+
+
+def fish_frames(n):
+    # The tail sweeps (squeezed toward its root) while the body bobs
+    frames = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        img, d = canvas()
+        reach = 38 + 32 * abs(math.cos(a / 1)) if n else 70
+        lean = 16 * math.sin(a)
+        d.polygon([(176, 128), (178 + reach, 66 + lean), (178 + reach * 0.78, 128 + lean), (178 + reach, 190 + lean)], fill=SHADE)
+        d.polygon([(88, 84), (128 + 6 * math.sin(a), 40), (160, 92)], fill=SHADE)
+        d.ellipse((18, 72, 196, 184), fill=FULL)
+        d.arc((68, 92, 116, 164), 300, 60, fill=SHADE, width=8)
+        d.ellipse((50, 108, 72, 130), fill=0)
+        frames.append(shifted(img, 0, 8 * math.sin(a)))
+    return frames
+
+
+def cat_frames(n):
+    # Looks at you, blinks twice, then rests
+    frames = []
+    shut = {6: 0.45, 7: 0.1, 8: 0.6, 9: 0.1, 10: 0.5}
+    for i in range(n):
+        img = cat()
+        d = ImageDraw.Draw(img)
+        k = shut.get(i)
+        if k is not None:
+            for x in (93, 163):
+                d.ellipse((x - 19, 110, x + 19, 160), fill=FULL)
+                h = max(5, 23 * k)
+                d.ellipse((x - 17, 138 - h, x + 17, 138 + h * 0.6), fill=DEEP)
+        frames.append(img)
+    return frames
+
+
+def candle_frames(n):
+    frames = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        wax, flame, core, wick = candle()
+        grow = 1 + 0.12 * math.sin(2 * a)
+        lean = 10 * math.sin(a)
+
+        def flicker(tones):
+            # Sways from the wick up: rows lean more the higher they are
+            k = lean / 88
+            return tones.transform(tones.size, Image.AFFINE, (1, k, -88 * k, 0, 1 / grow, 88 - 88 / grow), resample=Image.BICUBIC)
+
+        frames.append([wax, (flicker(flame[0]), flame[1]), (flicker(core[0]), core[1]), wick])
+    return frames
+
+
+def yinyang_frames(n):
+    light, dark = yinyang()
+    return [[light, (turned(dark[0], -360 * i / n), dark[1])] for i in range(n)]
+
+
+def duck_frames(n):
+    # Bobs on a small wave
+    frames = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        layers = [(turned(shifted(scaled(t, 0.86, 0.86), 0, -14 + 7 * math.sin(a)), 5 * math.cos(a)), c) for t, c in duck()]
+        water, d = canvas()
+        pts = [(x, 206 + 9 * math.sin(2 * math.pi * x / 128 - a)) for x in range(0, 257, 4)]
+        d.polygon(pts + [(256, 246), (0, 246)], fill=FULL)
+        frames.append(layers + [(water, "#3FA9F5")])
+    return frames
+
+
 ICONS = [
     ("skull", skull, "#E8E4D8"),
     ("crosshair", crosshair, "#FF4A3D"),
@@ -3200,6 +3837,23 @@ ICONS = [
     ("boomerang", boomerang, "#E0A060"),
     ("pickaxe", pickaxe, "#8A94A6"),
     ("dna", dna, "#5BE3C4"),
+    # batch 8
+    ("cog", lambda: cog(), "#9AA8B6"),
+    ("power", power, "#4FE08A"),
+    ("wifi", wifi, "#4DB8FF"),
+    ("play", play, "#FF5A5F"),
+    ("medal", medal, "#F2B632"),
+    ("laurel", laurel, "#D9B64A"),
+    ("scales", scales, "#E0B050"),
+    ("telescope", telescope, "#7FA8E8"),
+    ("tshirt", tshirt, "#4C8DFF"),
+    ("cap", cap, "#E5484D"),
+    ("pretzel", pretzel, "#C9813F"),
+    ("teapot", teapot, "#5BC0BE"),
+    ("lips", lips, "#FF3B6B"),
+    ("galaxy", galaxy, "#A78BFA"),
+    ("whistle", whistle, "#FFC93C"),
+    ("barrel", barrel, "#B5793F"),
 ]
 
 
@@ -3584,6 +4238,13 @@ ANIMATED = [
     ("animated-thumbsup", thumbsup_frames, 10, "#FFC93C"),
     ("animated-footprints", footprint_frames, 8, "#C9B79C"),
     ("animated-boomerang", boomerang_frames, 12, "#E0A060"),
+    # batch 8
+    ("animated-galaxy", galaxy_frames, 12, "#A78BFA"),
+    ("animated-wifi", wifi_frames, 10, "#4DB8FF"),
+    ("animated-power", power_frames, 12, "#4FE08A"),
+    ("animated-snowflake", snowflake_frames, 12, "#9BE3FF"),
+    ("animated-fish", fish_frames, 12, "#FF8A2B"),
+    ("animated-cat", cat_frames, 16, "#F2A65A"),
 ]
 
 # Animated icons in several colors: (name, frames -> list of layer lists, count)
@@ -3594,6 +4255,15 @@ ANIMATED_MULTI = [
     ("animated-vinyl", lambda n: [vinyl_layers(-360 * i / n) for i in range(n)], 12),
     ("animated-hotairballoon", lambda n: [hotairballoon_layers(10 * math.sin(2 * math.pi * i / n)) for i in range(n)], 12),
     ("animated-beachball", lambda n: [beachball_layers(-90 - 360 * i / n) for i in range(n)], 16),
+    # batch 8
+    ("animated-trafficlight", lambda n: [trafficlight_layers(k) for k in (0, 0, 0, 0, 2, 2, 2, 2, 1, 1)], 10),
+    ("animated-discoball", lambda n: [discoball_layers(4 * i / n) for i in range(n)], 16),
+    ("animated-snowglobe", lambda n: [snowglobe_layers(i / n) for i in range(n)], 16),
+    ("animated-lavalamp", lambda n: [lavalamp_layers(i / n) for i in range(n)], 16),
+    ("animated-pinwheel", lambda n: [pinwheel_layers(90 * i / n) for i in range(n)], 8),
+    ("animated-candle", candle_frames, 12),
+    ("animated-yinyang", yinyang_frames, 16),
+    ("animated-duck", duck_frames, 12),
 ]
 
 
@@ -3734,6 +4404,23 @@ MULTI = [
     ("beachball", beachball),
     ("sakura", sakura),
     ("sushi", sushi),
+    # batch 8
+    ("koala", koala),
+    ("sheep", sheep),
+    ("raccoon", raccoon),
+    ("hedgehog", hedgehog),
+    ("axolotl", axolotl),
+    ("toast", toast),
+    ("pancakes", pancakes),
+    ("ramen", ramen),
+    ("bubbletea", bubbletea),
+    ("trafficcone", trafficcone),
+    ("lifebuoy", lifebuoy),
+    ("trafficlight", trafficlight),
+    ("discoball", discoball),
+    ("snowglobe", snowglobe),
+    ("lavalamp", lavalamp),
+    ("pinwheel", pinwheel),
 ]
 
 

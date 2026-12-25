@@ -165,7 +165,77 @@ namespace NamePlate.Shared
             new Preset("Midnight", "#A5B4FC", "#6366F1", "#4338CA"),
             new Preset("Copper", "#F6C177", "#D08C60", "#9C4F2E"),
             new Preset("Glitch", "#00FF9C", "#FF00E1", "#00B3FF", "#FFFFFF"),
+
+            // 2.0.1. New presets go at the end: see FirstPresets
+            new Preset("Aurora", "#7CFFCB", "#2EC4B6", "#5B6CFF", "#B667F1"),
+            new Preset("Galaxy", "#F5D0FE", "#A855F7", "#4F46E5", "#22D3EE"),
+            new Preset("Cyberpunk", "#FCEE0A", "#FF2A6D", "#05D9E8"),
+            new Preset("Lavender", "#F3E8FF", "#C4B5FD", "#8B7BD8"),
+            new Preset("Peach", "#FFF1E0", "#FFC09F", "#FF8C7A"),
+            new Preset("Coral", "#FFD6C9", "#FF7F6E", "#E0476B"),
+            new Preset("Citrus", "#FFF35C", "#FFB627", "#7ED957"),
+            new Preset("Autumn", "#F2C14E", "#D9722E", "#9E2A2B", "#6B4226"),
+            new Preset("Emerald", "#D1FAE5", "#34D399", "#059669"),
+            new Preset("Sapphire", "#DBEAFE", "#60A5FA", "#1D4ED8"),
+            new Preset("Ruby", "#FFD1DC", "#F43F5E", "#9F1239"),
+            new Preset("Steel", "#F4F7FA", "#A9B4C2", "#64748B"),
+            new Preset("Watermelon", "#FF5C7A", "#FFB3C1", "#7BD389", "#2F9E5B"),
+            new Preset("Cotton Candy", "#A0E7FF", "#D5B8FF", "#FFB3E6"),
+            new Preset("Desert", "#FBE3B5", "#E3A857", "#B5651D"),
+            new Preset("Electric", "#FFFFFF", "#FFF04D", "#3DB9FF", "#5B4BFF"),
         };
+
+        /// <summary>
+        /// How many of <see cref="Presets"/> there were up to 2.0.0. Bots draw from those as they always
+        /// did, and each later preset only takes over its fair share of them (BotLookGenerator.PickPalette),
+        /// so adding one leaves most bots' colors as they were.
+        /// </summary>
+        public const int FirstPresets = 24;
+
+        /// <summary>
+        /// The presets an icons.json was saved without knowing of: they start on, as new icons and
+        /// motions do. A file from before "knownPresets" knew the first 24.
+        /// </summary>
+        public static IEnumerable<string[]> NewPresets(ICollection<string> known)
+        {
+            for (var i = 0; i < Presets.Length; i++)
+            {
+                if (known == null ? i >= FirstPresets : !known.Contains(Presets[i].Name))
+                {
+                    yield return Presets[i].Colors;
+                }
+            }
+        }
+
+        public static string[] PresetNames()
+        {
+            var names = new string[Presets.Length];
+            for (var i = 0; i < names.Length; i++)
+            {
+                names[i] = Presets[i].Name;
+            }
+
+            return names;
+        }
+
+        /// <summary>Whether two color lists are the same, whatever the case of their hex digits.</summary>
+        public static bool SameColors(IList<string> a, IList<string> b)
+        {
+            if (a.Count != b.Count)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < a.Count; i++)
+            {
+                if (!string.Equals(a[i], b[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
 
         /// <summary>The member icons that are safe on anyone (no trader or system ones).</summary>
         public static readonly string[] MemberIcons =
@@ -312,7 +382,7 @@ namespace NamePlate.Shared
             {
                 if (usePreset)
                 {
-                    var palette = palettes[rng.Next(palettes.Length)];
+                    var palette = PickPalette(name.Trim(), palettes, rng);
                     look.Colors = new[] { palette[rng.Next(palette.Length)] };
                 }
                 else
@@ -322,7 +392,7 @@ namespace NamePlate.Shared
             }
             else
             {
-                look.Colors = usePreset ? palettes[rng.Next(palettes.Length)] : RandomScheme(rng, faction);
+                look.Colors = usePreset ? PickPalette(name.Trim(), palettes, rng) : RandomScheme(rng, faction);
                 if (look.Colors.Length < 2)
                 {
                     look.Colors = new[] { look.Colors[0], RandomScheme(rng, faction)[0] };
@@ -395,6 +465,55 @@ namespace NamePlate.Shared
             }
 
             return look;
+        }
+
+        /// <summary>
+        /// One of the palettes. The first presets (and palettes of the user's own) are drawn as they were
+        /// before there were more; then each later preset in turn gets a 1-in-n chance, by name, to take
+        /// over, n counting itself. Every palette ends up equally likely. Always one draw.
+        /// </summary>
+        private static string[] PickPalette(string name, string[][] palettes, Rng rng)
+        {
+            var first = new List<string[]>();
+            var later = new List<string[]>();
+            foreach (var palette in palettes)
+            {
+                (IsLater(palette) ? later : first).Add(palette);
+            }
+
+            var draw = rng.Next(first.Count);
+            var pick = first.Count > 0 ? first[draw] : null;
+            for (var i = 0; i < later.Count; i++)
+            {
+                var roll = Mix(Hash(name + "\n" + string.Join(",", later[i]).ToUpperInvariant()));
+                if (pick == null || roll % (ulong)(first.Count + i + 1) == 0)
+                {
+                    pick = later[i];
+                }
+            }
+
+            return pick;
+        }
+
+        private static bool IsLater(string[] palette)
+        {
+            for (var i = BotDefaults.FirstPresets; i < BotDefaults.Presets.Length; i++)
+            {
+                if (BotDefaults.SameColors(palette, BotDefaults.Presets[i].Colors))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // SplitMix64's finish: spreads a hash over every bit
+        private static ulong Mix(ulong x)
+        {
+            x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9UL;
+            x = (x ^ (x >> 27)) * 0x94D049BB133111EBUL;
+            return x ^ (x >> 31);
         }
 
         /// <summary>A palette leans warm (reds to yellows, BEAR) or cool (greens to purples, USEC).</summary>

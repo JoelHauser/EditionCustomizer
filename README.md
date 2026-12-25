@@ -1,8 +1,10 @@
 # Name Plate
 
-Make your name stand out in Escape from Tarkov (SPT 4.1). Give your nickname colors, gradients,
-animations, a glow and a clan tag. Pick any icon from the game, from a library of 276 extra icons
-(32 of them animated) or from a picture of your own. PMC bots get Name Plates of their own too, so
+![Name Plate](docs/hero.webp)
+
+Make your name stand out in Escape from Tarkov (SPT 5.0). Give your nickname colors, gradients,
+animations, a glow and a clan tag. Pick any icon from the game, from a library of 322 extra icons
+(54 of them animated) or from a picture of your own. PMC bots get Name Plates of their own too, so
 the names on the death screen, the flea market and the dogtags you take aren't all plain gray. With
 Fika, Name Plate sharing lets friends who run the mod see your Name Plate, and you see theirs.
 
@@ -16,6 +18,8 @@ Everything is set up in **Name Plate.exe**, an editor with a live preview:
 
 ## What you can do
 
+![Ways a name can look](docs/names.webp)
+
 **Your name**
 - One color, a gradient across the name, or a color per letter.
 - Animations: scroll, pulse, wave, sparkle, rainbow, glitch and bounce, at any speed and in either direction.
@@ -24,8 +28,10 @@ Everything is set up in **Name Plate.exe**, an editor with a live preview:
 - **Surprise me** rolls a whole random Name Plate; press it until one sticks.
 - Optionally, your scav's name gets your Name Plate too.
 
+![Some of the icon library](docs/icons.webp)
+
 **Your icon**
-- Any of the game's own icons (about 1,100 are read straight out of the game files), the 276 library icons, or your own PNGs.
+- Any of the game's own icons (about 1,100 are read straight out of the game files), the 322 library icons, or your own PNGs.
 - Recolor the game's member icons, or add brand-new ones next to Standard, Edge of Darkness, Unheard and the rest.
 - Animated icons, plus icon effects: pulse, glow, flip and float.
 - Hide the prestige badge or swap it for a picture of your own.
@@ -73,11 +79,9 @@ Changing which icons a character has needs the server closed and a game restart.
 
 ## PMC bots
 
-![PMC bots' Name Plates](docs/names.png)
-
 Bots are on out of the box. Each bot's Name Plate comes from its name, so the same bot looks the
 same in every raid, and nothing is stored on bots or profiles. They draw from every library icon
-and the member icons, with 24 color presets plus made-up color schemes:
+and the member icons, with 40 color presets plus made-up color schemes:
 - About half of them have animated names.
 - About a third wear a clan tag. There are 487 of them, like `[EZ]`, `[L2P]` or `[1V9]`, so two bots rarely share one. Some tags are colored.
 - Some get name effects and icon effects.
@@ -93,17 +97,17 @@ from whichever one you have installed.
 
 ## Installation
 
-Needs SPT 4.1.x. The editor also needs the
+Needs SPT 5.0 (for SPT 4.1.x, use the [1.x releases](https://github.com/JoelHauser/EditionCustomizer/releases/tag/v1.2.1)). The editor also needs the
 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0); if it's missing,
 Windows offers the download when you start the editor.
 
-Unpack `NamePlate-<version>.zip` into your SPT folder (the one with `EscapeFromTarkov.exe`). You should get:
+Unpack `NamePlate-<version>-SPT5.0.zip` into your SPT folder (the one with `EscapeFromTarkov.exe`). You should get:
 
 ```
 Name Plate.exe                                   the editor
 SPT_Runtime/user/mods/NamePlate/NamePlate.dll    server mod (the chat command, Name Plate sharing)
 BepInEx/plugins/NamePlate/NamePlate.Client.dll   client plugin (icons, colors, bots)
-BepInEx/plugins/NamePlate/icons/library/*.png    276 extra icons
+BepInEx/plugins/NamePlate/icons/library/*.png    322 extra icons
 ```
 
 The zip has no `icons.json`, so updating never overwrites your Name Plates.
@@ -164,7 +168,7 @@ python scripts/make_app_icon.py       # the editor's icon
 
 - Needs the .NET 10 SDK.
 - The client plugin compiles against the install's patched `Assembly-CSharp`, so that SPT install must have been launched once. This is also why only the server mod builds on GitHub Actions.
-- The version is set once, in `Directory.Build.props`. To make a release zip, run `.\scripts\package.ps1 -SPTPath C:\SPT`; it writes `dist\NamePlate-<version>.zip`.
+- The version is set once, in `Directory.Build.props`. To make a release zip, run `.\scripts\package.ps1 -SPTPath C:\SPT`; it writes `dist\NamePlate-<version>-SPT5.0.zip`.
 
 How it works, for anyone reading the code:
 - The game's member icons live in one table (`ChatSpecialIconSettings`). The plugin edits that table and adds rows for new flags (2048, 4096, …).

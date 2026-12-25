@@ -14,7 +14,12 @@ namespace NamePlate.Client;
 /// still works. Forge issue #4.
 ///
 /// SPT 5 (EFT 1.3.5, IL2CPP): PullUpConsole is inlined into PrintUnityLog, so it can no longer be
-/// patched itself. Instead, while PrintUnityLog runs, the console's SetVisible(true) is refused.
+/// patched itself. Instead, while PrintUnityLog runs, the console's Show is refused.
+///
+/// It has to be all of Show, not the SetVisible(true) inside it: Show first tells UIEventSystem the
+/// console is open, and while it is, UIEventSystem makes every window (inspect, confirmations...)
+/// non-interactable. With only SetVisible refused, the first error left an invisible console holding
+/// the input, in raid and in the menus, for the rest of the session. Forge issue #5.
 /// </summary>
 public sealed class DeveloperConsoleLogScope : NamePlatePatch
 {
@@ -35,14 +40,14 @@ public sealed class DeveloperConsoleLogScope : NamePlatePatch
 
 public sealed class DeveloperConsolePatch : NamePlatePatch
 {
-    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ConsoleScreen), nameof(ConsoleScreen.SetVisible));
+    protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(ConsoleScreen), nameof(ConsoleScreen.Show));
 
     [PatchPrefix]
-    public static bool Prefix(bool __0)
+    public static bool Prefix()
     {
         try
         {
-            if (!__0 || !DeveloperConsoleLogScope.Printing)
+            if (!DeveloperConsoleLogScope.Printing)
             {
                 return true;
             }

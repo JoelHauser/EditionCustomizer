@@ -60,6 +60,9 @@ public static class BotLooks
             ? Shared.Motions.All
             : (config.Motions ?? new List<string>(Shared.Motions.All)).Concat(Shared.Motions.All.Except(config.KnownMotions)).Distinct().ToArray();
 
+        var palettes = (config.Palettes ?? new List<List<string>>()).Where(p => p is { Count: > 0 }).Select(p => p.ToArray()).ToList();
+        palettes.AddRange(BotDefaults.NewPresets(config.KnownPresets).Where(n => !palettes.Any(p => BotDefaults.SameColors(p, n))).ToList());
+
         _rules = new BotRules
         {
             Share = UMath.Clamp(config.Share, 0, 100),
@@ -67,7 +70,7 @@ public static class BotLooks
             Solid = modes.Contains("solid"),
             Gradient = modes.Contains("gradient"),
             Letters = modes.Contains("letters"),
-            Palettes = (config.Palettes ?? new List<List<string>>()).Where(p => p is { Count: > 0 }).Select(p => p.ToArray()).ToArray(),
+            Palettes = palettes.ToArray(),
             RandomColors = config.RandomColors,
             AnimateChance = UMath.Clamp(config.AnimateChance, 0, 100),
             MaxSpeed = config.MaxSpeed,

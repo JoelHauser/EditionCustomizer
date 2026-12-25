@@ -8,13 +8,12 @@ using Spectre.Console;
 namespace NamePlate;
 
 /// <summary>
-/// A small banner when the SPT server finishes loading: the prestige medal drawn in colored half
-/// blocks (two pixels per character), with "Name Plate" in a rainbow beside it.
+/// One line when the SPT server finishes loading: "Name Plate" in a rainbow and its version.
 ///
 /// It goes straight to Spectre.Console's AnsiConsole, the console SPT's own console logger writes
-/// to, as one write so nothing lands in the middle of it. Not through ISptLogger, which escapes
-/// markup and allows one color per line, so the log file only has SPT's own "Mod: Name Plate ...
-/// loaded" line. If drawing fails for any reason, one plain line goes through the logger instead.
+/// to. Not through ISptLogger, which escapes markup and allows one color per line, so the log file
+/// only has SPT's own "Mod: Name Plate ... loaded" line. If drawing fails for any reason, one plain
+/// line goes through the logger instead.
 /// </summary>
 [Injectable(TypePriority = OnLoadOrder.PostLoad + 1)]
 public class StartupBanner(ISptLogger<StartupBanner> logger, IReadOnlyList<SptMod> loadedMods) : IOnLoad
@@ -55,50 +54,8 @@ public class StartupBanner(ISptLogger<StartupBanner> logger, IReadOnlyList<SptMo
     private static bool ClientPluginFound() =>
         File.Exists(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "BepInEx", "plugins", "NamePlate", "NamePlate.Client.dll")));
 
-    private static string Banner(string version, bool pluginFound)
-    {
-        // Text beside the medal's middle rows
-        var beside = new Dictionary<int, string>
-        {
-            [3] = "   " + Gradient("Name Plate") + $" [grey]{Markup.Escape(version)} loaded[/]",
-            [4] = "   [grey]" + (pluginFound ? "colors, tags and icons for your name" : "game plugin not found next to this server") + "[/]",
-        };
-
-        var sb = new StringBuilder();
-        for (var line = 0; line < MedalArt.Size / 2; line++)
-        {
-            sb.Append(' ');
-            for (var x = 0; x < MedalArt.Size; x++)
-            {
-                sb.Append(Cell(Pixel(line * 2, x), Pixel(line * 2 + 1, x)));
-            }
-
-            if (beside.TryGetValue(line, out var text))
-            {
-                sb.Append(text);
-            }
-
-            sb.Append('\n');
-        }
-
-        return sb.ToString();
-    }
-
-    private static string? Pixel(int row, int x)
-    {
-        var hex = MedalArt.Rows[row].Substring(x * 6, 6);
-        return hex == "......" ? null : "#" + hex;
-    }
-
-    // One character for two pixels: the upper half block in the top pixel's color over the
-    // bottom one's, or a lower half block when only the bottom pixel is drawn
-    private static string Cell(string? top, string? bottom) => (top, bottom) switch
-    {
-        (null, null) => " ",
-        (null, _) => $"[{bottom}]▄[/]",
-        (_, null) => $"[{top}]▀[/]",
-        _ => $"[{top} on {bottom}]▀[/]",
-    };
+    private static string Banner(string version, bool pluginFound) =>
+        Gradient("Name Plate") + $" [grey]{Markup.Escape(version)}" + (pluginFound ? "" : " (game plugin not found next to this server)") + "[/]\n";
 
     /// <summary>Each letter in its own color along the rainbow; spaces stay plain.</summary>
     private static string Gradient(string text)
