@@ -1,85 +1,79 @@
-# Name Plate
+![Name Plate](https://raw.githubusercontent.com/JoelHauser/EditionCustomizer/spt-5.0/docs/hero.webp)
 
-**Make your name stand out.** Colors, animations, glow, clan tags and custom icons for your
-nickname, plus a desktop editor to set it all up with a live preview. PMC bots get Name Plates of
-their own too, so the names you run into aren't all plain gray.
+Give your nickname colors, animations, a glow, a clan tag and an icon of its own. You set it all up in
+a desktop editor with a live preview. PMC bots get Name Plates too, so the names you run into aren't
+all plain gray.
 
-![PMC bots' Name Plates](names.png)
+## Your name
 
-## What you can do
+![Ways a name can look](https://raw.githubusercontent.com/JoelHauser/EditionCustomizer/spt-5.0/docs/names.webp)
 
-**Your name**
-- One color, a gradient, or a different color for every letter
-- Animations: scroll, pulse, wave, sparkle, rainbow, glitch and bounce
-- Outline, glow, drop shadow and italic
-- A clan tag in front of your name, like **[EZ] YourName**, in any color
-- **Surprise me**: a random Name Plate in one click
+- One color, a gradient, or a color for every letter, with 40 presets to start from
+- Seven animations, plus outline, glow, shadow and italic
+- A clan tag of up to five characters, in any color
+- **Surprise me** rolls a random Name Plate in one click
 
-**Your icon**
-- Any of the game's ~1,100 icons, 276 extra icons (40 animated), or your own PNG
-- Make brand-new icons, or recolor the existing ones (Standard, Edge of Darkness, Unheard…)
-- Icon effects: pulse, glow, flip and float
-- Hide the prestige badge, or swap it for your own picture
+## Your icon
 
-**Share it**
-- Save your own presets
-- Copy your Name Plate as a short code that friends can paste into their editor
-- **Name Plate sharing** (Fika): friends who also run Name Plate see yours, and you see theirs
+![Some of the icon library](https://raw.githubusercontent.com/JoelHauser/EditionCustomizer/spt-5.0/docs/icons.webp)
 
-## Where it shows up
+- 322 extra icons, 54 of them animated
+- Any of the game's own icons (about 1,100), or your own PNG
+- Recolor the icons you have, or add brand-new ones
+- Hide the prestige badge, or replace it with your own picture
 
-**Your Name Plate**
-- Main menu name and icon
-- The settings dropdown where you pick your icon
-- Everywhere else the game shows your member icon
-- Your scav's name, if you want
+## PMC bots
 
-**PMC bots' Name Plates**
-- Death screen: the bot that killed you
-- Kill list after the raid
-- Flea market seller names
-- Messages: "your item was bought by…"
-- Dogtags you take, on the item and in the inspect window
+![The Bots page](https://raw.githubusercontent.com/JoelHauser/EditionCustomizer/spt-5.0/docs/editor-bots.png)
 
-**Other players' Name Plates (Fika)**
-- Friends list and chat, invites, death screen, kill list, dogtags and flea offers
+You'll see their Name Plates on the death screen, the kill list, the flea market, sale messages and
+the dogtags you take. Each one comes from the bot's name, so the same PMC looks the same every raid.
 
-Every bot's Name Plate comes from its name, so you'll recognize the same PMC from raid to raid.
-About a third wear a clan tag, drawn from nearly 500 like **[EZ]**, **[L2P]**, **[1V9]** or **[GGEZ]**.
-Traders and system messages keep the game's own name and icon.
+- **Nemesis:** a PMC that keeps killing you is marked **NEMESIS** on the death screen. Get them back and the kill list says **REVENGE**.
+- Choose how many bots get one and what they can use, or turn them off.
 
-**Nemesis**: a PMC that keeps killing you is marked **NEMESIS** on the death screen, and when you
-finally get them, the kill list says **REVENGE**.
+## Setting it up
 
-## How to use it
+![The editor](https://raw.githubusercontent.com/JoelHauser/EditionCustomizer/spt-5.0/docs/editor-icons.png)
 
-![The Name Plate editor](editor-icons.png)
-
-1. Unzip into your SPT folder (the one with `EscapeFromTarkov.exe`).
+1. Extract the zip into your SPT folder, the one with `EscapeFromTarkov.exe`.
 2. Run **Name Plate.exe** from that folder.
-3. **Icons:** pick an icon, or press **New**. Choose colors, animation, effects, tag and picture.
-4. **Profile:** tick the icons your character has and pick the one to show. The SPT server must be closed for this step.
+3. **Icons:** pick an icon or press **New**, then choose its colors, animation, tag and picture.
+4. **Profile:** tick the icons your character has and pick the one to show. Close the SPT server first.
 5. Press **Save** and start the game.
 
-You can tweak your Name Plate with the game running; reopen the screen to see it. On the **Bots**
-page you choose how many bots get a Name Plate and what they can use, or turn bot Name Plates off.
-
-## Requirements
-
-- SPT 4.1.x
-- The editor needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0); Windows offers it if it's missing.
+You can keep changing colors while the game runs. Reopen the screen to see them.
 
 ## Good to know
 
-- **Fika:** for Name Plate sharing, every player needs Name Plate, and the host's server needs its server part (it's in the same zip). A Name Plate made in the editor on the host (headless too) reaches its player's own PC. Real players never get bot Name Plates. You can stop sharing yours on the editor's **Profile** page.
-- Works with Bot Callsigns Reloaded, Realistic PMC Names and MoxoPixel's Menu Overhaul.
-- **Updating from Edition Customizer?** It's the same mod, renamed. Move your `icons.json` from
-  `BepInEx/plugins/ChangeIcons` to `BepInEx/plugins/NamePlate`, then delete the old ChangeIcons folders and `ChangeIcons Editor.exe`.
+## Details {.tabset}
+
+### Requirements
+
+- SPT 5.0 or SPT 4.1. Each has its own download, so pick the one for your version.
+- The editor needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Windows offers it if it's missing.
+
+### Fika
+
+- Friends who also run Name Plate see yours, and you see theirs. Everyone needs the mod, and the host's server needs its server part (same zip).
+- A Name Plate made on the host, headless included, reaches its player's own PC.
+- Real players never get a bot's Name Plate. You can stop sharing yours on the editor's **Profile** page.
+
+### Other mods
+
+Works with [Bot Callsigns Reloaded](https://sp-mod.com/mod/1873/bot-callsigns-reloaded),
+[Realistic PMC Names](https://sp-mod.com/mod/3064/realistic-pmc-names) and MoxoPixel's Menu Overhaul.
+
+### Uninstalling
+
+1. On the editor's **Profile** page, untick the icons you added.
+2. Delete `BepInEx/plugins/NamePlate`, `SPT_Runtime/user/mods/NamePlate` and `Name Plate.exe`.
+
+{.endtabset}
 
 ## Found a bug?
 
-Post it in the comments or on [GitHub](https://github.com/JoelHauser/EditionCustomizer/issues) with your
-`BepInEx/LogOutput.log`. For Name Plate sharing, send the log from both players plus the host's server
-console: lines starting with **[Name Plate sharing]** show what was sent, received and drawn.
+Open an issue here or on [GitHub](https://github.com/JoelHauser/EditionCustomizer/issues) and attach
+`BepInEx/LogOutput.log`. For Fika sharing problems, send both players' logs and the server console.
 
-Based on Evgencheg's Tarkov-Change-Icons. Source: https://github.com/JoelHauser/EditionCustomizer
+Based on [Tarkov-Change-Icons](https://github.com/Evgencheg/Tarkov-Change-Icons) by Evgencheg.

@@ -243,4 +243,8 @@ public class BotConfig
     /// <summary>The same for "motions": a motion added since starts on.</summary>
     [JsonProperty("knownMotions")]
     public List<string> KnownMotions;
+
+    /// <summary>The same for "palettes", by preset name. Missing: the 24 presets up to 1.2.1.</summary>
+    [JsonProperty("knownPresets")]
+    public List<string> KnownPresets;
 }
