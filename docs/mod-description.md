@@ -22,8 +22,6 @@ all plain gray.
 - Recolor the icons you have, or add brand-new ones
 - Hide the prestige badge, or replace it with your own picture
 
-*On SPT 4.1 there are 276 extra icons and 24 presets.*
-
 ## PMC bots
 
 ![The Bots page](https://raw.githubusercontent.com/JoelHauser/EditionCustomizer/spt-5.0/docs/editor-bots.png)

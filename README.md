@@ -97,7 +97,7 @@ from whichever one you have installed.
 
 ## Installation
 
-Needs SPT 5.0 (for SPT 4.1.x, use the [1.x releases](https://github.com/JoelHauser/EditionCustomizer/releases/tag/v1.2.1)). The editor also needs the
+Needs SPT 5.0 (for SPT 4.1.x, use the [1.x releases](https://github.com/JoelHauser/EditionCustomizer/releases/tag/v1.3.0)). The editor also needs the
 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0); if it's missing,
 Windows offers the download when you start the editor.
 
